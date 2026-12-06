@@ -1,15 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:sparein_mobile/core/network/api_client.dart';
-import 'package:sparein_mobile/modules/diagnostics/diagnostics_service.dart';
-import 'package:sparein_mobile/modules/diagnostics/models/symptom.dart';
+import 'package:sparein_mobile/modules/diagnostics/models/device_option.dart';
+import 'package:sparein_mobile/modules/diagnostics/screens/diagnose_screen.dart';
+import 'package:sparein_mobile/modules/diagnostics/services/diagnostics_service.dart';
+import 'package:sparein_mobile/modules/diagnostics/widgets/load_error.dart';
 
-// Warna dari design token web (core/static/core/base.css).
-const _blue200 = Color(0xFFB0D7FB);
-const _muted = Color(0xFF5B6472);
-
+/// Tab Diagnostics, pilih perangkat yang mau didiagnosa.
 class DiagnosticsPage extends StatefulWidget {
   const DiagnosticsPage({super.key, this.api});
 
+  /// Diisi pas test, pakai ApiClient + MockClient.
   final ApiClient? api;
 
   @override
@@ -17,98 +17,122 @@ class DiagnosticsPage extends StatefulWidget {
 }
 
 class _DiagnosticsPageState extends State<DiagnosticsPage> {
-  late final Future<List<Symptom>> _symptoms = DiagnosticsService(
-    api: widget.api,
-  ).fetchSymptoms();
+  late final DiagnosticsService _service = DiagnosticsService(api: widget.api);
+  late Future<List<DeviceOption>> _devicesFuture;
+  String _query = '';
+
+  @override
+  void initState() {
+    super.initState();
+    // di initState biar ga request ulang tiap rebuild
+    _devicesFuture = _service.fetchDevices();
+  }
+
+  Future<void> _reload() async {
+    final future = _service.fetchDevices(query: _query);
+    setState(() {
+      _devicesFuture = future;
+    });
+    try {
+      await future;
+    } on Object {
+      // error udah ditampilin FutureBuilder
+    }
+  }
+
+  void _search(String value) {
+    _query = value;
+    _reload();
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Diagnosa masalah')),
-      body: FutureBuilder<List<Symptom>>(
-        future: _symptoms,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return const Center(child: Text('Gagal memuat gejala.'));
-          }
-          final symptoms = snapshot.data!;
-          if (symptoms.isEmpty) {
-            return const Center(child: Text('Belum ada gejala yang dicatat.'));
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: symptoms.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 12),
-            itemBuilder: (_, i) => SymptomCard(symptom: symptoms[i]),
-          );
-        },
-      ),
-    );
-  }
-}
-
-/// Meniru baris gejala di `diagnostics/diagnose.html`: judul, deskripsi, lalu keparahan.
-class SymptomCard extends StatelessWidget {
-  const SymptomCard({super.key, required this.symptom});
-
-  final Symptom symptom;
-
-  static Color _severityColor(String severity) => switch (severity) {
-    'low' => const Color(0xFF16A34A),
-    'high' => const Color(0xFFDC2626),
-    _ => const Color(0xFFD97706),
-  };
-
-  @override
-  Widget build(BuildContext context) {
-    final color = _severityColor(symptom.severity);
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: _blue200),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      body: Column(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  symptom.title,
-                  style: const TextStyle(
-                    fontSize: 16,
-                    height: 26 / 16,
-                    fontWeight: FontWeight.w600,
-                  ),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: TextField(
+              textInputAction: TextInputAction.search,
+              decoration: InputDecoration(
+                labelText: 'Cari perangkat',
+                hintText: 'Contoh: iPhone 11',
+                prefixIcon: const Icon(Icons.search),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(5),
                 ),
-                if (symptom.description.isNotEmpty)
-                  Text(
-                    symptom.description,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      height: 20 / 14,
-                      color: _muted,
-                    ),
-                  ),
-              ],
+              ),
+              onSubmitted: _search,
             ),
           ),
-          const SizedBox(width: 12),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              symptom.severityLabel,
-              style: TextStyle(fontSize: 14, height: 20 / 14, color: color),
+          Expanded(
+            child: FutureBuilder<List<DeviceOption>>(
+              future: _devicesFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (snapshot.hasError) {
+                  return LoadError(
+                    message:
+                        'Gagal memuat perangkat. ${describeError(snapshot.error!)}',
+                    onRetry: _reload,
+                  );
+                }
+
+                final devices = snapshot.data ?? const <DeviceOption>[];
+                if (devices.isEmpty) {
+                  // dibungkus biar tetap bisa tarik-untuk-refresh pas kosong
+                  return RefreshIndicator(
+                    onRefresh: _reload,
+                    child: const SingleChildScrollView(
+                      physics: AlwaysScrollableScrollPhysics(),
+                      child: Padding(
+                        padding: EdgeInsets.all(32),
+                        child: Center(
+                          child: Text('Perangkat tidak ditemukan.'),
+                        ),
+                      ),
+                    ),
+                  );
+                }
+
+                return RefreshIndicator(
+                  onRefresh: _reload,
+                  child: ListView.builder(
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    padding: const EdgeInsets.all(8),
+                    itemCount: devices.length,
+                    itemBuilder: (context, index) {
+                      final device = devices[index];
+                      return Card(
+                        child: ListTile(
+                          leading: const Icon(Icons.devices),
+                          title: Text(device.name),
+                          subtitle: Text(
+                            [
+                              device.brand,
+                              device.categoryName,
+                            ].where((part) => part.isNotEmpty).join(' | '),
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => DiagnoseScreen(
+                                device: device,
+                                service: _service,
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                );
+              },
             ),
           ),
         ],
