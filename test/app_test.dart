@@ -7,10 +7,10 @@ void main() {
     await tester.pumpWidget(const SpareinApp());
     const titles = {
       'Devices': 'Devices',
-      'Diagnostics': 'Diagnosa masalah',
+      'Diagnostics': 'Diagnostics',
       'Guides': 'Guides',
       'Parts': 'Parts',
-      'Journal': 'Journal',
+      'Journal': 'Jurnal Perbaikan',
     };
     for (final MapEntry(key: tab, value: title) in titles.entries) {
       await tester.tap(find.widgetWithText(NavigationDestination, tab));
