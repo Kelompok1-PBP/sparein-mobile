@@ -7,7 +7,7 @@ void main() {
     await tester.pumpWidget(const SpareinApp());
     const titles = {
       'Devices': 'Devices',
-      'Diagnostics': 'Diagnostics',
+      'Diagnostics': 'Diagnosa masalah',
       'Guides': 'Guides',
       'Parts': 'Parts',
       'Journal': 'Jurnal Perbaikan',
