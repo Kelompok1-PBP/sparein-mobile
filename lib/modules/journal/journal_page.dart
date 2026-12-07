@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sparein_mobile/core/network/api_client.dart';
 import 'package:sparein_mobile/modules/journal/journal_format.dart';
 import 'package:sparein_mobile/modules/journal/journal_service.dart';

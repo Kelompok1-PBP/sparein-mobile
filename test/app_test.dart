@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sparein_mobile/main.dart';
 
@@ -7,7 +7,7 @@ void main() {
     await tester.pumpWidget(const SpareinApp());
     const titles = {
       'Devices': 'Devices',
-      'Diagnostics': 'Diagnostics',
+      'Diagnostics': 'Diagnosa masalah',
       'Panduan': 'Panduan Perbaikan',
       'Parts': 'Parts',
       'Journal': 'Jurnal Perbaikan',

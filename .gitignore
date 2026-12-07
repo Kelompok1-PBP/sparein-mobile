@@ -53,3 +53,6 @@ app.*.map.json
 key.properties
 .env
 .env.*
+
+# Generated json_serializable files
+*.g.dart

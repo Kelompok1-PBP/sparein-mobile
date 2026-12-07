@@ -8,7 +8,7 @@
 <p align="center"><em>Repair first, discard last.</em></p>
 
 <p align="center">
-  <a href="../../actions/workflows/ci.yml"><img alt="CI" src="../../actions/workflows/ci.yml/badge.svg?branch=staging"></a>
+  <a href="../../actions/workflows/main.yaml"><img alt="CI" src="../../actions/workflows/main.yaml/badge.svg?branch=staging"></a>
   <a href="../../actions/workflows/release-apk.yml"><img alt="Release APK" src="../../actions/workflows/release-apk.yml/badge.svg"></a>
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47-02569B">
   <img alt="Dart" src="https://img.shields.io/badge/Dart-3.13-0175C2">
@@ -76,10 +76,12 @@ TODO: jelaskan alur autentikasi dan contoh request/response.
 
 ## Menjalankan Secara Lokal
 
-Prasyarat: Flutter 3.47.9 (stable), Android SDK/emulator. Versi dikunci di CI, samakan dengan `flutter --version`.
+Prasyarat: Flutter channel stable, Android SDK/emulator.
 
 ```bash
 flutter pub get
+# generate *.g.dart (jalankan lagi tiap model berubah):
+dart run build_runner build --delete-conflicting-outputs
 # Emulator Android -> Django di localhost komputer:
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 ```
