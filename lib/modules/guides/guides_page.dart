@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class GuidesPage extends StatelessWidget {
   const GuidesPage({super.key});

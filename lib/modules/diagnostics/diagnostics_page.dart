@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sparein_mobile/core/network/api_client.dart';
 import 'package:sparein_mobile/modules/diagnostics/diagnostics_service.dart';
 import 'package:sparein_mobile/modules/diagnostics/models/symptom.dart';
