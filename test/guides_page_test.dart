@@ -60,13 +60,29 @@ void main() {
     final api = _api((request) async => _catalogResponse());
     await tester.pumpWidget(MaterialApp(home: GuidesPage(apiClient: api)));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Pasang kartu SIM'));
+    final cardTitle = find.text('Pasang kartu SIM');
+    await tester.scrollUntilVisible(
+      cardTitle,
+      120,
+      scrollable: find.byWidgetPredicate(
+        (widget) =>
+            widget is Scrollable && widget.axisDirection == AxisDirection.down,
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(cardTitle);
     await tester.pumpAndSettle();
 
     expect(find.text('Detail panduan'), findsOneWidget);
     expect(find.text('Matikan perangkat terlebih dahulu.'), findsOneWidget);
-    expect(find.text('Buka baki SIM'), findsOneWidget);
-    expect(find.textContaining('Masuk untuk membaca'), findsOneWidget);
+    final step = find.text('Buka baki SIM');
+    await tester.scrollUntilVisible(step, 120);
+    await tester.pumpAndSettle();
+    expect(step, findsOneWidget);
+    final signInHint = find.textContaining('Masuk untuk membaca');
+    await tester.scrollUntilVisible(signInHint, 120);
+    await tester.pumpAndSettle();
+    expect(signInHint, findsOneWidget);
   });
 
   testWidgets('daftar dapat dimuat ulang setelah respons gagal', (

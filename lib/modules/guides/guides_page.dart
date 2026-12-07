@@ -77,7 +77,9 @@ class _GuidesPageState extends State<GuidesPage> {
 
   Future<void> _reload() async {
     final request = _loadGuides();
-    setState(() => _guides = request);
+    setState(() {
+      _guides = request;
+    });
     // FutureBuilder menampilkan kegagalan, termasuk saat tarik untuk memuat ulang.
     await request.then<void>(
       (_) {},

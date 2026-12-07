@@ -104,9 +104,12 @@ class _GuideEditorPageState extends State<GuideEditorPage> {
                       ),
                       const SizedBox(height: 12),
                       OutlinedButton(
-                        onPressed: () => setState(
-                          () => _devices = widget.session.loadEditorDevices(),
-                        ),
+                        onPressed: () {
+                          final request = widget.session.loadEditorDevices();
+                          setState(() {
+                            _devices = request;
+                          });
+                        },
                         child: const Text('Coba lagi'),
                       ),
                     ],
