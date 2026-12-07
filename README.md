@@ -40,7 +40,7 @@ Aplikasi mobile Flutter untuk **Sparein** — panduan perbaikan barang dan direk
 | ----- | ------ | ---------------- | ------------------------------ |
 | M1 Devices | Katalog perangkat | Muhammad Sultan Zidan | `/api/v1/devices/` |
 | M2 Diagnostics | Diagnosa gejala kerusakan | Kevin Fauzan Arjuna | `/api/v1/symptoms/`, `/api/v1/diagnose/` |
-| [M3 Panduan Perbaikan](lib/modules/guides/README.md) | Ringkasan, peringatan, dan langkah perbaikan | Hanna Zerlina Razaq Putri Wicaksono | `/api/v1/guides/` |
+| [M3 Panduan Perbaikan](lib/modules/guides/README.md) | Katalog, pencarian, filter, ringkasan, peringatan, dan langkah perbaikan | Hanna Zerlina Razaq Putri Wicaksono | `/api/guides/` |
 | M4 Parts | Direktori suku cadang | Muhamad Ayrazhan | `/api/v1/parts/` |
 | M5 Journal | Jurnal perbaikan dan dampak | Marsya Rizka Aulia | `/api/v1/journal/`, `/api/v1/journal/summary/` |
 
