@@ -8,7 +8,7 @@ void main() {
     const titles = {
       'Devices': 'Devices',
       'Diagnostics': 'Diagnosa masalah',
-      'Guides': 'Guides',
+      'Panduan': 'Panduan Perbaikan',
       'Parts': 'Parts',
       'Journal': 'Jurnal Perbaikan',
     };
