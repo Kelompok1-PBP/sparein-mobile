@@ -29,9 +29,13 @@ class RepairGuide {
     required this.minutes,
     required this.warnings,
     required this.steps,
+    this.slug,
+    this.webPath,
+    this.published = true,
   });
 
   factory RepairGuide.fromJson(Map<String, dynamic> json) {
+    final webPath = _nonEmptyString(json['url']);
     final steps =
         (json['steps'] as List<dynamic>? ?? [])
             .map((step) => GuideStep.fromJson(step as Map<String, dynamic>))
@@ -53,6 +57,11 @@ class RepairGuide {
         ),
       ),
       steps: List.unmodifiable(steps),
+      slug: _nonEmptyString(json['slug']),
+      webPath: webPath != null && webPath.startsWith('/guides/')
+          ? webPath
+          : null,
+      published: json['published'] as bool? ?? true,
     );
   }
 
@@ -66,6 +75,9 @@ class RepairGuide {
   final int minutes;
   final List<GuideWarning> warnings;
   final List<GuideStep> steps;
+  final String? slug;
+  final String? webPath;
+  final bool published;
 }
 
 class GuideWarning {

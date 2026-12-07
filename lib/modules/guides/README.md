@@ -8,6 +8,14 @@ Pilih tab **Panduan** untuk membuka katalog. Cari berdasarkan judul,
 perangkat, atau isi ringkasan. Gunakan filter perangkat, kesulitan, dan
 durasi maksimum untuk mempersempit hasil. Tarik ke bawah untuk menyegarkan
 daftar. Ketuk kartu untuk melihat ringkasan, peringatan, dan urutan langkah.
+Menu di kanan atas membuka **Panduan Tersimpan**. Tandai panduan dengan
+ikon simpan. Simpanan disimpan di perangkat untuk akun yang aktif.
+
+Pilih **Tulis panduan** untuk masuk dan membuka formulir. Isi info dasar,
+peringatan, serta langkah perbaikan. Centang **Terbitkan sekarang** untuk
+menampilkan panduan di katalog publik. Isian yang disimpan tanpa centang
+akan menjadi draf. Django memeriksa izin kontributor atau admin saat
+formulir dibuka dan saat disimpan.
 
 ## Data Django
 
@@ -23,8 +31,11 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 
 Peringatan keselamatan selalu ditampilkan jika tersedia. Penjelasan dan
 gambar langkah muncul saat Django menyertakan `detail` pada langkah itu.
-API publik hanya mengirim nomor, judul, dan URL gambar langkah. Integrasi
-sesi aplikasi dibutuhkan agar backend mengenali pengguna yang sudah masuk.
+Di Android, masuk dari modul Panduan memakai sesi Django selama aplikasi
+berjalan. Formulir memuat pilihan perangkat dari `GET /guides/create/` dan
+menyimpan ke rute yang sama dengan token CSRF serta data formulir Django.
+Di Flutter web, tautan masuk dan tulis terbuka di situs Sparein.
+Catatan perbaikan dibuka di halaman Jurnal Django.
 
 ## Impor dari iFixit
 

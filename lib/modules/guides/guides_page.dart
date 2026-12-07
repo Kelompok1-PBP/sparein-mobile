@@ -1,9 +1,18 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
+import 'package:sparein_mobile/core/config/api_config.dart';
 import 'package:sparein_mobile/core/network/api_client.dart';
+import 'package:sparein_mobile/modules/guides/guide_bookmarks.dart';
+import 'package:sparein_mobile/modules/guides/guide_catalog_card.dart';
 import 'package:sparein_mobile/modules/guides/guide_detail_page.dart';
+import 'package:sparein_mobile/modules/guides/guide_editor_page.dart';
+import 'package:sparein_mobile/modules/guides/guide_saved_page.dart';
+import 'package:sparein_mobile/modules/guides/guide_session.dart';
+import 'package:sparein_mobile/modules/guides/guide_sign_in_page.dart';
 import 'package:sparein_mobile/modules/guides/guide_widgets.dart';
 import 'package:sparein_mobile/modules/guides/repair_guide.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class GuidesPage extends StatefulWidget {
   const GuidesPage({super.key, this.apiClient});
@@ -21,16 +30,22 @@ class _GuidesPageState extends State<GuidesPage> {
   );
 
   final _search = TextEditingController();
-  late final http.Client? _ownedClient;
+  final _bookmarks = GuideBookmarks();
+  late final GuideSession _session;
   late final ApiClient _api;
   Future<List<RepairGuide>>? _guides;
   _GuideFilters _filters = const _GuideFilters();
+  Set<int> _saved = {};
+  bool _changingBookmark = false;
 
   @override
   void initState() {
     super.initState();
-    _ownedClient = widget.apiClient == null ? http.Client() : null;
-    _api = widget.apiClient ?? ApiClient(client: _ownedClient);
+    _session = GuideSession(
+      http.Client(),
+      baseUrl: widget.apiClient?.baseUrl ?? ApiConfig.baseUrl,
+    );
+    _api = widget.apiClient ?? ApiClient(client: _session);
   }
 
   @override
@@ -44,7 +59,7 @@ class _GuidesPageState extends State<GuidesPage> {
   @override
   void dispose() {
     _search.dispose();
-    _ownedClient?.close();
+    _session.close();
     super.dispose();
   }
 
@@ -84,7 +99,7 @@ class _GuidesPageState extends State<GuidesPage> {
       useSafeArea: true,
       showDragHandle: true,
       builder: (context) => Theme(
-        data: _guideTheme(context),
+        data: guideTheme(context),
         child: _FilterSheet(guides: guides, initialFilters: _filters),
       ),
     );
@@ -93,24 +108,190 @@ class _GuidesPageState extends State<GuidesPage> {
     }
   }
 
-  ThemeData _guideTheme(BuildContext context) {
-    final theme = Theme.of(context);
-    return theme.copyWith(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF1581EE),
-        brightness: theme.brightness,
+  void _notice(String message) {
+    if (mounted) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
+
+  Future<void> _openSite(Uri uri) async {
+    try {
+      if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+    } catch (_) {
+      // Tampilkan pesan yang sama saat peramban tidak tersedia.
+    }
+    _notice('Halaman Sparein tidak dapat dibuka.');
+  }
+
+  Future<bool> _ensureSignedIn({String next = '/guides/'}) async {
+    if (_session.signedIn) return true;
+    if (kIsWeb) {
+      await _openSite(_session.link('/accounts/login/', {'next': next}));
+      return false;
+    }
+    final signedIn = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => GuideSignInPage(session: _session)),
+    );
+    if (!mounted || signedIn != true) return false;
+    try {
+      final saved = await _bookmarks.get(_session.bookmarkAccount!);
+      if (mounted) setState(() => _saved = saved);
+    } catch (_) {
+      _notice('Simpanan di perangkat belum dapat dimuat.');
+    }
+    if (!mounted) return false;
+    _reload();
+    return true;
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await _session.signOut();
+    } catch (_) {
+      // Sesi perangkat tetap ditutup oleh GuideSession.
+    }
+    if (!mounted) return;
+    setState(() {
+      _saved = {};
+      _guides = _loadGuides();
+    });
+  }
+
+  Future<bool?> _toggleBookmark(int id) async {
+    if (_changingBookmark) return null;
+    _changingBookmark = true;
+    try {
+      if (!await _ensureSignedIn() || !mounted) return null;
+      final saved = {..._saved};
+      final selected = !saved.remove(id);
+      if (selected) saved.add(id);
+      await _bookmarks.set(_session.bookmarkAccount!, saved);
+      if (mounted) setState(() => _saved = saved);
+      return selected;
+    } catch (_) {
+      _notice('Perubahan simpanan gagal disimpan di perangkat.');
+      return null;
+    } finally {
+      _changingBookmark = false;
+    }
+  }
+
+  Future<void> _openSaved() async {
+    if (!await _ensureSignedIn() || !mounted) return;
+    try {
+      final guides = await _guides ?? <RepairGuide>[];
+      if (!mounted) return;
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute(
+          builder: (_) => GuideSavedPage(
+            guides: guides,
+            isSaved: (id) => _saved.contains(id),
+            open: _openGuide,
+            remove: _toggleBookmark,
+          ),
+        ),
+      );
+    } catch (_) {
+      _notice('Daftar panduan tersimpan gagal dimuat.');
+    }
+  }
+
+  Future<void> _openEditor() async {
+    if (!await _ensureSignedIn(next: '/guides/create/') || !mounted) return;
+    final id = await Navigator.of(context).push<int>(
+      MaterialPageRoute(builder: (_) => GuideEditorPage(session: _session)),
+    );
+    if (id == null || !mounted) return;
+    _notice('Panduan berhasil disimpan.');
+    await _reload();
+    try {
+      final guides = await _guides;
+      final created = guides?.where((guide) => guide.id == id).firstOrNull;
+      if (mounted && created != null) await _openGuide(created);
+    } catch (_) {
+      // Simpan sudah berhasil. Tampilan katalog menyediakan aksi coba lagi.
+    }
+  }
+
+  Future<void> _openGuide(RepairGuide guide) {
+    FocusScope.of(context).unfocus();
+    final slug = guide.slug;
+    return Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => GuideDetailPage(
+          guide: guide,
+          saved: _saved.contains(guide.id),
+          toggleSaved: () => _toggleBookmark(guide.id),
+          loadWebInfo: () => _session.loadWebInfo(guide.webPath),
+          openParts: (path) => _openSite(_session.link(path)),
+          openJournal: slug == null
+              ? null
+              : () => _openSite(
+                  _session.link('/journal/create/', {'guide': slug}),
+                ),
+          openWebGuide: guide.webPath == null
+              ? null
+              : () => _openSite(_session.link(guide.webPath!)),
+          signIn: () async {
+            if (!await _ensureSignedIn(next: guide.webPath ?? '/guides/')) {
+              return null;
+            }
+            try {
+              final guides = await _guides;
+              return guides?.where((item) => item.id == guide.id).firstOrNull;
+            } catch (_) {
+              _notice('Panduan gagal dimuat ulang.');
+              return null;
+            }
+          },
+        ),
       ),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = _guideTheme(context);
+    final theme = guideTheme(context);
     return Theme(
       data: theme,
       child: Scaffold(
-        appBar: AppBar(title: const Text('Panduan Perbaikan')),
-        backgroundColor: theme.colorScheme.surfaceContainerLowest,
+        appBar: AppBar(
+          title: const Text('Panduan Perbaikan'),
+          actions: [
+            PopupMenuButton<String>(
+              tooltip: 'Menu panduan',
+              onSelected: (value) {
+                if (value == 'saved') _openSaved();
+                if (value == 'import') {
+                  _openSite(_session.link('/guides/import/'));
+                }
+                if (value == 'signin') _ensureSignedIn();
+                if (value == 'signout') _signOut();
+              },
+              itemBuilder: (_) => [
+                const PopupMenuItem(
+                  value: 'saved',
+                  child: Text('Panduan tersimpan'),
+                ),
+                const PopupMenuItem(
+                  value: 'import',
+                  child: Text('Impor dari iFixit'),
+                ),
+                if (_session.signedIn)
+                  const PopupMenuItem(
+                    value: 'signout',
+                    child: Text('Keluar dari akun'),
+                  )
+                else
+                  const PopupMenuItem(
+                    value: 'signin',
+                    child: Text('Masuk ke Sparein'),
+                  ),
+              ],
+            ),
+          ],
+        ),
         body: _guides == null
             ? null
             : FutureBuilder<List<RepairGuide>>(
@@ -150,10 +331,15 @@ class _GuidesPageState extends State<GuidesPage> {
               guide.deviceName.toLowerCase().contains(query) ||
               guide.summary.toLowerCase().contains(query));
     }).toList();
+    final device = guides
+        .where((guide) => guide.deviceId == _filters.device)
+        .firstOrNull;
+    final difficulty = _filters.difficulty;
+    final minutes = _filters.maxMinutes;
 
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 780),
+        constraints: const BoxConstraints(maxWidth: 660),
         child: RefreshIndicator(
           onRefresh: _reload,
           child: CustomScrollView(
@@ -161,70 +347,97 @@ class _GuidesPageState extends State<GuidesPage> {
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             slivers: [
               SliverPadding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 sliver: SliverToBoxAdapter(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: theme.colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Cari panduan perangkat',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: theme.colorScheme.onPrimaryContainer,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TextField(
-                                  controller: _search,
-                                  onChanged: (_) => setState(() {}),
-                                  textInputAction: TextInputAction.search,
-                                  decoration: InputDecoration(
-                                    hintText: 'Judul atau perangkat',
-                                    prefixIcon: const Icon(Icons.search),
-                                    suffixIcon: _search.text.isEmpty
-                                        ? null
-                                        : IconButton(
-                                            tooltip: 'Hapus pencarian',
-                                            onPressed: () =>
-                                                setState(_search.clear),
-                                            icon: const Icon(Icons.close),
-                                          ),
-                                    filled: true,
-                                    fillColor: theme.colorScheme.surface,
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(14),
-                                      borderSide: BorderSide.none,
-                                    ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        'Langkah demi langkah memperbaiki barangmu sendiri.',
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        onPressed: _openEditor,
+                        icon: const Icon(Icons.add),
+                        label: const Text('Tulis panduan'),
+                      ),
+                      const SizedBox(height: 6),
+                      OutlinedButton.icon(
+                        onPressed: guides.isEmpty
+                            ? null
+                            : () => _showFilters(guides),
+                        icon: const Icon(Icons.tune),
+                        label: Text(
+                          _filters.count == 0
+                              ? 'Filter'
+                              : 'Filter (${_filters.count})',
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      TextField(
+                        controller: _search,
+                        onChanged: (_) => setState(() {}),
+                        textInputAction: TextInputAction.search,
+                        decoration: InputDecoration(
+                          hintText: 'Cari judul atau perangkat',
+                          prefixIcon: const Icon(Icons.search),
+                          suffixIcon: _search.text.isEmpty
+                              ? null
+                              : IconButton(
+                                  tooltip: 'Hapus pencarian',
+                                  onPressed: () => setState(_search.clear),
+                                  icon: const Icon(Icons.close),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          'Menampilkan ${filtered.length} panduan',
+                          style: theme.textTheme.labelLarge,
+                        ),
+                      ),
+                      if (_filters.count != 0)
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            if (_filters.device != null)
+                              InputChip(
+                                label: Text(
+                                  device?.deviceName ?? 'Perangkat dipilih',
+                                ),
+                                onDeleted: () => setState(
+                                  () => _filters = _GuideFilters(
+                                    difficulty: difficulty,
+                                    maxMinutes: minutes,
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              IconButton.filled(
-                                tooltip: 'Filter panduan',
-                                onPressed: guides.isEmpty
-                                    ? null
-                                    : () => _showFilters(guides),
-                                icon: Badge.count(
-                                  count: _filters.count,
-                                  isLabelVisible: _filters.count > 0,
-                                  child: const Icon(Icons.tune),
+                            if (difficulty != null)
+                              InputChip(
+                                label: Text(difficulty.label),
+                                onDeleted: () => setState(
+                                  () => _filters = _GuideFilters(
+                                    device: _filters.device,
+                                    maxMinutes: minutes,
+                                  ),
                                 ),
                               ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+                            if (minutes != null)
+                              InputChip(
+                                label: Text('Maksimal $minutes menit'),
+                                onDeleted: () => setState(
+                                  () => _filters = _GuideFilters(
+                                    device: _filters.device,
+                                    difficulty: difficulty,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -251,121 +464,24 @@ class _GuidesPageState extends State<GuidesPage> {
                           ),
                   ),
                 )
-              else ...[
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                  sliver: SliverToBoxAdapter(
-                    child: Semantics(
-                      liveRegion: true,
-                      child: Text(
-                        '${filtered.length} panduan',
-                        style: theme.textTheme.labelLarge,
-                      ),
-                    ),
-                  ),
-                ),
+              else
                 SliverPadding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                   sliver: SliverList.separated(
                     itemCount: filtered.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 12),
+                    separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, index) {
                       final guide = filtered[index];
-                      return _GuideCard(
+                      return GuideCatalogCard(
                         key: ValueKey(guide.id),
                         guide: guide,
-                        onTap: () {
-                          FocusScope.of(context).unfocus();
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (context) => Theme(
-                                data: theme,
-                                child: GuideDetailPage(guide: guide),
-                              ),
-                            ),
-                          );
-                        },
+                        saved: _saved.contains(guide.id),
+                        open: () => _openGuide(guide),
+                        toggleSaved: () => _toggleBookmark(guide.id),
                       );
                     },
                   ),
                 ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _GuideCard extends StatelessWidget {
-  const _GuideCard({super.key, required this.guide, required this.onTap});
-
-  final RepairGuide guide;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      margin: EdgeInsets.zero,
-      elevation: 0,
-      color: theme.colorScheme.surface,
-      clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: theme.colorScheme.outlineVariant),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(14),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: SizedBox.square(
-                      dimension: 54,
-                      child: GuideImage(
-                        url: guide.deviceImageUrl,
-                        icon: Icons.devices_other_outlined,
-                        iconSize: 24,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          guide.deviceName,
-                          style: theme.textTheme.labelMedium,
-                        ),
-                        Text(guide.title, style: theme.textTheme.titleMedium),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right),
-                ],
-              ),
-              if (guide.summary.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text(
-                  guide.summary,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              GuideFacts(guide: guide),
             ],
           ),
         ),
