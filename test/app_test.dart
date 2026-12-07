@@ -3,23 +3,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sparein_mobile/main.dart';
 
 void main() {
-  testWidgets('bilah navigasi membuka setiap halaman modul', (tester) async {
+  testWidgets('bottom bar berpindah ke tiap halaman modul', (tester) async {
     await tester.pumpWidget(const SpareinApp());
-    const judulHalaman = {
+    const titles = {
       'Devices': 'Devices',
       'Diagnostics': 'Diagnostics',
       'Panduan': 'Panduan Perbaikan',
       'Parts': 'Parts',
-      'Journal': 'Journal',
+      'Journal': 'Jurnal Perbaikan',
     };
-    for (final tab in judulHalaman.entries) {
-      await tester.tap(find.widgetWithText(NavigationDestination, tab.key));
+    for (final MapEntry(key: tab, value: title) in titles.entries) {
+      await tester.tap(find.widgetWithText(NavigationDestination, tab));
       await tester.pumpAndSettle();
       expect(
-        find.descendant(
-          of: find.byType(AppBar),
-          matching: find.text(tab.value),
-        ),
+        find.descendant(of: find.byType(AppBar), matching: find.text(title)),
         findsOneWidget,
       );
     }
