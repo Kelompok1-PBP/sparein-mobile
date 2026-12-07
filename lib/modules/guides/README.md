@@ -4,14 +4,36 @@
 
 Hanna Zerlina Razaq Putri Wicaksono (2506594692)
 
-Modul ini akan menampilkan ringkasan, peringatan keselamatan, dan langkah
-perbaikan perangkat. Pengunjung dapat membaca ringkasan panduan. Pengguna
-yang sudah masuk ke akun dapat melihat langkah perbaikan lengkap.
+Pilih tab **Panduan** untuk membuka katalog. Cari berdasarkan judul,
+perangkat, atau isi ringkasan. Gunakan filter perangkat, kesulitan, dan
+durasi maksimum untuk mempersempit hasil. Tarik ke bawah untuk menyegarkan
+daftar. Ketuk kartu untuk melihat ringkasan, peringatan, dan urutan langkah.
 
-## Tahap awal
+## Data Django
 
-Pilih tab **Panduan** di bilah navigasi bawah. Halaman kosong akan terbuka
-dengan judul **Panduan Perbaikan**.
+Modul memakai `GET /api/guides/` yang tersedia pada Django Sparein. Pencarian
+dan filter berlaku untuk kumpulan `results` yang dikembalikan oleh endpoint.
+Gunakan `API_BASE_URL` untuk menunjuk server Django. Jika backend tim
+memindahkan rute, atur `GUIDES_API_PATH` saat menjalankan aplikasi atau build.
 
-Pada tahap berikutnya, modul akan mengambil data panduan dari Django
-melalui `/api/v1/guides/`.
+```sh
+flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
+```
+
+Peringatan keselamatan selalu ditampilkan jika tersedia. Penjelasan dan
+gambar langkah muncul saat Django menyertakan `detail` pada langkah itu.
+API publik hanya mengirim nomor, judul, dan URL gambar langkah. Integrasi
+sesi aplikasi dibutuhkan agar backend mengenali pengguna yang sudah masuk.
+
+## Impor dari iFixit
+
+1. Masuk ke situs Django Sparein sebagai Contributor atau Admin, lalu
+   buka `/guides/import/`.
+2. Masukkan ID numerik dari URL iFixit dan pilih model perangkat yang tepat.
+   Jika sumber tidak menyediakan durasi, isi estimasi dalam menit.
+3. Buka draf yang baru dibuat. Cocokkan langkah, gambar, peringatan, atribusi,
+   dan tautan sumber sebelum menerbitkan.
+4. Setelah terbit, tarik ke bawah di tab **Panduan** untuk memuat katalog baru.
+
+Backend menolak ID iFixit yang sudah pernah diimpor. Contoh ID `140578`
+merujuk ke [panduan kartu SIM iPhone 12](https://www.ifixit.com/Guide/iPhone+12+SIM+Card+Replacement/140578).
