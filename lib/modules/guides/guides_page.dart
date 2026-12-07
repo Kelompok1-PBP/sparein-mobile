@@ -245,7 +245,9 @@ class _GuidesPageState extends State<GuidesPage> {
                         ? null
                         : TextButton(
                             onPressed: _resetSearchAndFilters,
-                            child: const Text('Reset pencarian dan filter'),
+                            child: const Text(
+                              'Atur ulang pencarian dan filter',
+                            ),
                           ),
                   ),
                 )
