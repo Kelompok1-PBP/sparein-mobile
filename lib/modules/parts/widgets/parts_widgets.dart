@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// `185000` -> `Rp185.000`.
 String formatRupiah(int value) {

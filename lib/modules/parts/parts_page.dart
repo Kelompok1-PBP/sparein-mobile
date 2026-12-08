@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:sparein_mobile/modules/parts/models/part.dart';
 import 'package:sparein_mobile/modules/parts/part_detail_page.dart';
 import 'package:sparein_mobile/modules/parts/parts_service.dart';
