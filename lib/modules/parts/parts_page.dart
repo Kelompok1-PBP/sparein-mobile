@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/auth/auth_state.dart';
 import 'package:sparein_mobile/modules/parts/models/part.dart';
 import 'package:sparein_mobile/modules/parts/part_detail_page.dart';
+import 'package:sparein_mobile/modules/parts/part_form_page.dart';
+import 'package:sparein_mobile/modules/parts/parts_login_page.dart';
 import 'package:sparein_mobile/modules/parts/parts_service.dart';
 import 'package:sparein_mobile/modules/parts/widgets/parts_widgets.dart';
 
@@ -93,10 +96,64 @@ class _PartsPageState extends State<PartsPage> {
     );
   }
 
+  AuthState get _auth => _service.auth;
+
+  /// Buka halaman masuk. `true` kalau berhasil, daftar dimuat ulang supaya
+  /// harga untuk member ikut tampil.
+  Future<bool> _login() async {
+    final signedIn = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => PartsLoginPage(service: _service)),
+    );
+    if (!mounted || signedIn != true) return false;
+    _reload();
+    return true;
+  }
+
+  void _logout() {
+    _service.logout();
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text('Sudah keluar.')));
+    _reload();
+  }
+
+  Future<void> _openForm() async {
+    if (!_auth.isLoggedIn && !await _login()) return;
+    if (!mounted) return;
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => PartFormPage(service: _service)),
+    );
+    if (!mounted) return;
+    if (saved == true) _reload();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Parts')),
+      appBar: AppBar(
+        title: const Text('Parts'),
+        actions: [
+          ListenableBuilder(
+            listenable: _auth,
+            builder: (context, _) => _auth.isLoggedIn
+                ? IconButton(
+                    tooltip: 'Keluar (${_auth.username})',
+                    icon: const Icon(Icons.logout),
+                    onPressed: _logout,
+                  )
+                : IconButton(
+                    tooltip: 'Masuk',
+                    icon: const Icon(Icons.login),
+                    onPressed: _login,
+                  ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _openForm,
+        icon: const Icon(Icons.add),
+        label: const Text('Tambah'),
+      ),
       body: Column(
         children: [
           Padding(

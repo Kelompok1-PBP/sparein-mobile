@@ -28,12 +28,30 @@ class PartDetailPage extends StatefulWidget {
 
 class _PartDetailPageState extends State<PartDetailPage> {
   late final PartsService _service = widget.service ?? PartsService();
-  late Future<Part> _future = _service.fetchPart(widget.slug);
+  late Future<Part> _future;
+
+  @override
+  void initState() {
+    super.initState();
+    _future = _service.fetchPart(widget.slug);
+  }
 
   void _reload() {
     setState(() {
       _future = _service.fetchPart(widget.slug);
     });
+  }
+
+  Future<void> _refresh() async {
+    final future = _service.fetchPart(widget.slug);
+    setState(() {
+      _future = future;
+    });
+    try {
+      await future;
+    } catch (_) {
+      // Error-nya ditampilkan FutureBuilder.
+    }
   }
 
   Future<void> _copy(String text, String message) async {
@@ -53,10 +71,12 @@ class _PartDetailPageState extends State<PartDetailPage> {
       body: FutureBuilder<Part>(
         future: _future,
         builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
+          // Saat tarik-ulang, data lama tetap tampil sampai yang baru datang.
+          final loading = snapshot.connectionState != ConnectionState.done;
+          if (loading && !snapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
           }
-          if (snapshot.hasError) {
+          if (!loading && snapshot.hasError) {
             return Center(
               child: PartsMessage(
                 icon: Icons.cloud_off_outlined,
@@ -66,7 +86,10 @@ class _PartDetailPageState extends State<PartDetailPage> {
               ),
             );
           }
-          return _PartDetail(part: snapshot.requireData, onCopy: _copy);
+          return RefreshIndicator(
+            onRefresh: _refresh,
+            child: _PartDetail(part: snapshot.requireData, onCopy: _copy),
+          );
         },
       ),
     );
@@ -100,6 +123,7 @@ class _PartDetail extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
         Row(
