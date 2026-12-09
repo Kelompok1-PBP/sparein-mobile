@@ -33,38 +33,50 @@ class _AppShellState extends State<AppShell> {
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: AppColors.blue200)),
         ),
-        child: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: (i) => setState(() => _index = i),
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.smartphone_outlined),
-              selectedIcon: Icon(Icons.smartphone),
-              label: 'Perangkat',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.medical_services_outlined),
-              selectedIcon: Icon(Icons.medical_services),
-              label: 'Diagnosa',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.menu_book_outlined),
-              selectedIcon: Icon(Icons.menu_book),
-              label: 'Panduan',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.inventory_2_outlined),
-              selectedIcon: Icon(Icons.inventory_2),
-              label: 'Suku Cadang',
-            ),
-            NavigationDestination(
-              icon: Icon(Icons.edit_note_outlined),
-              selectedIcon: Icon(Icons.edit_note),
-              label: 'Jurnal',
-            ),
-          ],
+        // label kayak "Diagnosa" sama "Suku Cadang" bisa turun baris di layar
+        // sempit atau kalau ukuran font HP digedein, jadi skala teksnya
+        // dibatasi sesuai lebar tiap tab
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: _labelScale(MediaQuery.sizeOf(context).width),
+          child: NavigationBar(
+            selectedIndex: _index,
+            onDestinationSelected: (i) => setState(() => _index = i),
+            destinations: const [
+              NavigationDestination(
+                icon: Icon(Icons.smartphone_outlined),
+                selectedIcon: Icon(Icons.smartphone),
+                label: 'Perangkat',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.medical_services_outlined),
+                selectedIcon: Icon(Icons.medical_services),
+                label: 'Diagnosa',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.menu_book_outlined),
+                selectedIcon: Icon(Icons.menu_book),
+                label: 'Panduan',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.inventory_2_outlined),
+                selectedIcon: Icon(Icons.inventory_2),
+                label: 'Suku Cadang',
+              ),
+              NavigationDestination(
+                icon: Icon(Icons.edit_note_outlined),
+                selectedIcon: Icon(Icons.edit_note),
+                label: 'Jurnal',
+              ),
+            ],
+          ),
         ),
       ),
     );
+  }
+
+  /// Lebar aman satu label 12sp ("Suku Cadang" tebal) kira-kira 80dp.
+  static double _labelScale(double screenWidth) {
+    final perTab = screenWidth / 5;
+    return (perTab / 80).clamp(0.7, 1.0);
   }
 }
