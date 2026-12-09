@@ -2,10 +2,18 @@ import 'package:material_ui/material_ui.dart';
 
 /// Judul + ringkasan di atas isi halaman, ngikut "Judul halaman" di Figma.
 class PageHeader extends StatelessWidget {
-  const PageHeader({required this.title, this.subtitle, super.key});
+  const PageHeader({
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    super.key,
+  });
 
   final String title;
   final String? subtitle;
+
+  /// Aksi kecil di kanan judul, misalnya menu modul.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +23,12 @@ class PageHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: text.headlineSmall),
+          Row(
+            children: [
+              Expanded(child: Text(title, style: text.headlineSmall)),
+              ?trailing,
+            ],
+          ),
           if (subtitle != null) ...[
             const SizedBox(height: 4),
             Text(
