@@ -1,13 +1,33 @@
+import 'package:sparein_mobile/core/auth/auth_service.dart';
+import 'package:sparein_mobile/core/auth/auth_state.dart';
 import 'package:sparein_mobile/core/network/api_client.dart';
+import 'package:sparein_mobile/modules/diagnostics/models/diagnosis_session.dart';
 import 'package:sparein_mobile/modules/diagnostics/models/device_option.dart';
 import 'package:sparein_mobile/modules/diagnostics/models/ranked_cause.dart';
 import 'package:sparein_mobile/modules/diagnostics/models/symptom.dart';
 
 /// Semua request API modul Diagnostics, dipisah dari screen.
 class DiagnosticsService {
-  DiagnosticsService({ApiClient? api}) : _api = api ?? ApiClient();
+  DiagnosticsService({ApiClient? api})
+    : _api = api ?? ApiClient(auth: AuthState.instance);
+
+  static const sessionsPath = '/api/v1/diagnosis-sessions/';
 
   final ApiClient _api;
+
+  /// Status login yang tokennya dipakai untuk simpan dan riwayat.
+  AuthState get auth => _api.auth ?? AuthState.instance;
+
+  /// Layanan akun bersama untuk halaman masuk.
+  AuthService get authService => AuthService(api: _api, auth: auth);
+
+  /// Buka halaman masuk kalau belum login. `true` kalau sudah atau berhasil.
+  Future<bool> ensureSignedIn(
+    Future<bool?> Function(AuthService) openSignIn,
+  ) async {
+    if (auth.isLoggedIn) return true;
+    return await openSignIn(authService) == true && auth.isLoggedIn;
+  }
 
   /// Endpoint devices pakai pagination, datanya ada di `results`.
   Future<List<DeviceOption>> fetchDevices({String query = ''}) async {
@@ -48,6 +68,27 @@ class DiagnosticsService {
     return (data as List<dynamic>)
         .map((item) => RankedCause.fromJson(item as Map<String, dynamic>))
         .toList();
+  }
+
+  /// Simpan hasil diagnosa. Ranking dihitung ulang di server.
+  Future<DiagnosisSession> saveSession(
+    String deviceSlug,
+    Iterable<int> symptomIds,
+  ) async {
+    final data = await _api.postJson(sessionsPath, {
+      'device': deviceSlug,
+      'symptoms': [...symptomIds],
+    });
+    return DiagnosisSession.fromJson(data as Map<String, dynamic>);
+  }
+
+  /// Riwayat diagnosa milik akun yang sedang masuk, terbaru dulu.
+  Future<List<DiagnosisSession>> fetchSessions() async {
+    final data = await _api.getJson(sessionsPath);
+    return [
+      for (final item in data as List<dynamic>)
+        DiagnosisSession.fromJson(item as Map<String, dynamic>),
+    ];
   }
 }
 

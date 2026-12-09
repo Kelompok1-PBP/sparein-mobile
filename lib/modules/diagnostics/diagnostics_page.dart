@@ -1,9 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/auth/sign_in_page.dart';
 import 'package:sparein_mobile/core/network/api_client.dart';
 import 'package:sparein_mobile/core/widgets/page_header.dart';
 import 'package:sparein_mobile/core/widgets/sparein_app_bar.dart';
 import 'package:sparein_mobile/modules/diagnostics/models/device_option.dart';
 import 'package:sparein_mobile/modules/diagnostics/screens/diagnose_screen.dart';
+import 'package:sparein_mobile/modules/diagnostics/screens/history_screen.dart';
 import 'package:sparein_mobile/modules/diagnostics/services/diagnostics_service.dart';
 import 'package:sparein_mobile/modules/diagnostics/widgets/diagnose_cards.dart';
 import 'package:sparein_mobile/modules/diagnostics/widgets/load_error.dart';
@@ -43,6 +45,18 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
     }
   }
 
+  Future<void> _openHistory() async {
+    final signedIn = await _service.ensureSignedIn(
+      (service) => Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => SignInPage(service: service)),
+      ),
+    );
+    if (!signedIn || !mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => HistoryScreen(service: _service)),
+    );
+  }
+
   void _search(String value) {
     _query = value;
     _reload();
@@ -59,9 +73,14 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.only(bottom: 24),
           children: [
-            const PageHeader(
+            PageHeader(
               title: 'Diagnosa masalah',
               subtitle: 'Pilih perangkatmu dulu, lalu centang gejala yang kamu alami.',
+              trailing: IconButton(
+                tooltip: 'Riwayat diagnosa',
+                icon: const Icon(Icons.history),
+                onPressed: _openHistory,
+              ),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),

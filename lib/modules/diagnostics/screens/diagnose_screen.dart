@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/auth/sign_in_page.dart';
 import 'package:sparein_mobile/core/theme/app_colors.dart';
 import 'package:sparein_mobile/core/widgets/info_note.dart';
 import 'package:sparein_mobile/modules/diagnostics/models/device_option.dart';
@@ -30,6 +31,31 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
 
   /// null kalau belum ada yang dicentang
   Future<List<RankedCause>>? _rankingFuture;
+  bool _saving = false;
+
+  /// Simpan hasil ke riwayat, minta masuk dulu kalau belum.
+  Future<void> _save() async {
+    if (_saving || _ticked.isEmpty) return;
+    final signedIn = await widget.service.ensureSignedIn(
+      (service) => Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => SignInPage(service: service)),
+      ),
+    );
+    if (!signedIn || !mounted) return;
+    setState(() => _saving = true);
+    String message;
+    try {
+      await widget.service.saveSession(widget.device.slug, _ticked);
+      message = 'Hasil diagnosa tersimpan di riwayat.';
+    } on Object catch (error) {
+      message = 'Gagal menyimpan. ${describeError(error)}';
+    }
+    if (!mounted) return;
+    setState(() => _saving = false);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   void initState() {
@@ -209,6 +235,17 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
             const SizedBox(height: 8),
             for (final (i, cause) in causes.indexed)
               CauseCard(rank: i + 1, cause: cause),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: _saving ? null : _save,
+              icon: _saving
+                  ? const SizedBox.square(
+                      dimension: 16,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(Icons.bookmark_add_outlined),
+              label: const Text('Simpan hasil'),
+            ),
           ],
         );
       },
