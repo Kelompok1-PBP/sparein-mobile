@@ -3,9 +3,15 @@ import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
 
+/// Panduan tersimpan per akun, disimpan sebagai JSON di folder aplikasi.
 class GuideBookmarks {
+  GuideBookmarks({Future<Directory> Function()? directory})
+    : _directory = directory ?? getApplicationSupportDirectory;
+
+  final Future<Directory> Function() _directory;
+
   Future<File> _store() async {
-    final directory = await getApplicationSupportDirectory();
+    final directory = await _directory();
     await directory.create(recursive: true);
     return File('${directory.path}/panduan-tersimpan.json');
   }

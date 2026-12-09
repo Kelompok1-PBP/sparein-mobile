@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
@@ -28,6 +30,8 @@ class GuidesPage extends StatefulWidget {
     this.auth,
     this.authService,
     this.journalService,
+    this.session,
+    this.bookmarks,
   });
 
   final ApiClient? apiClient;
@@ -41,6 +45,12 @@ class GuidesPage extends StatefulWidget {
   /// Diisi pas test, default-nya [JournalService] dengan token [auth].
   final JournalService? journalService;
 
+  /// Diisi pas test, default-nya sesi web baru ke [ApiConfig.baseUrl].
+  final GuideSession? session;
+
+  /// Diisi pas test, default-nya simpanan di folder aplikasi.
+  final GuideBookmarks? bookmarks;
+
   @override
   State<GuidesPage> createState() => _GuidesPageState();
 }
@@ -52,7 +62,7 @@ class _GuidesPageState extends State<GuidesPage> {
   );
 
   final _search = TextEditingController();
-  final _bookmarks = GuideBookmarks();
+  late final _bookmarks = widget.bookmarks ?? GuideBookmarks();
   late final GuideSession _session;
   late final ApiClient _api;
   Future<List<RepairGuide>>? _guides;
@@ -63,10 +73,12 @@ class _GuidesPageState extends State<GuidesPage> {
   @override
   void initState() {
     super.initState();
-    _session = GuideSession(
-      http.Client(),
-      baseUrl: widget.apiClient?.baseUrl ?? ApiConfig.baseUrl,
-    );
+    _session =
+        widget.session ??
+        GuideSession(
+          http.Client(),
+          baseUrl: widget.apiClient?.baseUrl ?? ApiConfig.baseUrl,
+        );
     _api = widget.apiClient ?? ApiClient(client: _session);
     // login dari mana pun ikut membuka sesi web panduan dengan akun yang sama
     _auth.addCredentialHook(_openSession);
@@ -80,6 +92,11 @@ class _GuidesPageState extends State<GuidesPage> {
 
   Future<void> _openSession(String username, String password) async {
     await _session.signIn(username, password);
+    // simpanan dimuat di belakang supaya tombol Masuk tidak ikut menunggu
+    unawaited(_loadSaved());
+  }
+
+  Future<void> _loadSaved() async {
     try {
       final saved = await _bookmarks.get(_session.bookmarkAccount!);
       if (mounted) setState(() => _saved = saved);
