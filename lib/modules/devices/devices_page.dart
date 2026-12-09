@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/modules/devices/device_detail_page.dart';
 import 'package:sparein_mobile/modules/devices/devices_service.dart';
 import 'package:sparein_mobile/modules/devices/models/device.dart';
 import 'package:sparein_mobile/modules/diagnostics/widgets/load_error.dart';
@@ -81,6 +82,18 @@ class _DevicesPageState extends State<DevicesPage> {
     _query = '';
     _category = null;
     _reload();
+  }
+
+  void _openDetail(Device device) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DeviceDetailPage(
+          slug: device.slug,
+          title: device.name,
+          service: _service,
+        ),
+      ),
+    );
   }
 
   @override
@@ -168,7 +181,8 @@ class _DevicesPageState extends State<DevicesPage> {
         childAspectRatio: 0.75,
       ),
       itemCount: devices.length,
-      itemBuilder: (_, i) => DeviceCard(device: devices[i]),
+      itemBuilder: (_, i) =>
+          DeviceCard(device: devices[i], onTap: () => _openDetail(devices[i])),
     );
   }
 }

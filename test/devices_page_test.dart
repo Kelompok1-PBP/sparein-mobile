@@ -89,4 +89,49 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('iPhone 12'), findsOneWidget);
   });
+
+  testWidgets('kartu membuka detail dengan skor dan ringkasan', (tester) async {
+    final paths = <String>[];
+    await tester.pumpWidget(
+      _page((req) async {
+        paths.add(req.url.path);
+        if (req.url.path.endsWith('iphone-12/')) {
+          return http.Response(
+            '{"name":"iPhone 12","slug":"iphone-12","brand":"Apple",'
+            '"category":"phone","category_name":"Phone","image_url":"",'
+            '"summary":"Ponsel Apple 2020.","release_year":2020,'
+            '"repairability_score":6}',
+            200,
+          );
+        }
+        return http.Response(_list, 200);
+      }),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('iPhone 12'));
+    await tester.pumpAndSettle();
+
+    expect(paths.last, '/api/v1/devices/iphone-12/');
+    expect(find.text('Tahun rilis: 2020'), findsOneWidget);
+    expect(find.text('6 / 10'), findsOneWidget);
+    expect(find.text('Ponsel Apple 2020.'), findsOneWidget);
+  });
+
+  testWidgets('device tanpa skor ditandai belum dinilai', (tester) async {
+    await tester.pumpWidget(
+      _page(
+        (req) async => http.Response(
+          req.url.path.endsWith('thinkpad-x220/')
+              ? '{"name":"ThinkPad X220","slug":"thinkpad-x220"}'
+              : _list,
+          200,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('ThinkPad X220'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Belum dinilai'), findsOneWidget);
+  });
 }
