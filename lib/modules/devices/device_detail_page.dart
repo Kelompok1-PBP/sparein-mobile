@@ -63,6 +63,7 @@ class _DeviceDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
     final text = Theme.of(context).textTheme;
     final muted = text.bodyMedium?.copyWith(color: AppColors.muted);
     final score = device.repairabilityScore;
@@ -72,6 +73,39 @@ class _DeviceDetail extends StatelessWidget {
       if (device.releaseYear != null) ('Tahun rilis', '${device.releaseYear}'),
     ];
     return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        SizedBox(
+          height: 220,
+          child: ColoredBox(
+            color: theme.colorScheme.surfaceContainerLow,
+            child: DeviceImage(url: device.imageUrl),
+          ),
+        ),
+        const SizedBox(height: 16),
+        Text(device.name, style: theme.textTheme.headlineSmall),
+        const SizedBox(height: 8),
+        for (final (label, value) in facts)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text('$label: $value', style: theme.textTheme.bodyMedium),
+          ),
+        const SizedBox(height: 12),
+        Text('Skor kemudahan perbaikan', style: theme.textTheme.titleSmall),
+        const SizedBox(height: 4),
+        if (score == null)
+          const Text('Belum dinilai')
+        else ...[
+          Text('$score / 10'),
+          const SizedBox(height: 4),
+          LinearProgressIndicator(value: score / 10),
+        ],
+        if (device.summary.isNotEmpty) ...[
+          const SizedBox(height: 16),
+          Text('Ringkasan', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 4),
+          Text(device.summary),
+        ],
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
       children: [
         Card(
