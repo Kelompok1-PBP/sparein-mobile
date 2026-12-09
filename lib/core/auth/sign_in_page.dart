@@ -1,30 +1,28 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:sparein_mobile/core/network/api_client.dart';
+import 'package:sparein_mobile/core/auth/auth_service.dart';
+import 'package:sparein_mobile/core/auth/register_page.dart';
 import 'package:sparein_mobile/core/theme/app_colors.dart';
-import 'package:sparein_mobile/modules/parts/parts_service.dart';
-import 'package:sparein_mobile/modules/parts/widgets/parts_widgets.dart';
+import 'package:sparein_mobile/core/widgets/form_widgets.dart';
 
-/// Masuk dengan akun Sparein untuk mendapat token DRF.
+/// Satu-satunya halaman masuk di aplikasi, dipakai menu akun dan semua modul.
 ///
-/// Dipakai modul Suku Cadang dan menu akun global. Kembali `true` lewat
-/// `Navigator.pop` kalau berhasil.
-class PartsLoginPage extends StatefulWidget {
-  const PartsLoginPage({super.key, required this.service});
+/// Kembali `true` lewat `Navigator.pop` kalau berhasil masuk atau daftar.
+class SignInPage extends StatefulWidget {
+  const SignInPage({super.key, this.service});
 
-  final PartsService service;
+  final AuthService? service;
 
   @override
-  State<PartsLoginPage> createState() => _PartsLoginPageState();
+  State<SignInPage> createState() => _SignInPageState();
 }
 
-class _PartsLoginPageState extends State<PartsLoginPage> {
+class _SignInPageState extends State<SignInPage> {
+  late final AuthService _service = widget.service ?? AuthService();
   final _formKey = GlobalKey<FormState>();
   final _username = TextEditingController();
   final _password = TextEditingController();
   bool _hidePassword = true;
   bool _loading = false;
-
-  /// Pesan gagal masuk terakhir, tampil di [DangerNote] di atas kolom.
   String? _error;
 
   @override
@@ -44,12 +42,8 @@ class _PartsLoginPageState extends State<PartsLoginPage> {
     final username = _username.text.trim();
     String? error;
     try {
-      await widget.service.login(username, _password.text);
-    } on ApiException catch (e) {
-      error = e.statusCode == 400
-          ? 'Username atau password salah.'
-          : 'Gagal masuk (kode ${e.statusCode}). Coba lagi nanti.';
-    } on PartsLoginException catch (e) {
+      await _service.login(username, _password.text);
+    } on AuthException catch (e) {
       error = e.message;
     } catch (_) {
       error = 'Gagal masuk. Periksa koneksi lalu coba lagi.';
@@ -66,6 +60,13 @@ class _PartsLoginPageState extends State<PartsLoginPage> {
     Navigator.pop(context, true);
   }
 
+  Future<void> _openRegister() async {
+    final registered = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => RegisterPage(service: _service)),
+    );
+    if (registered == true && mounted) Navigator.pop(context, true);
+  }
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
@@ -79,8 +80,8 @@ class _PartsLoginPageState extends State<PartsLoginPage> {
             Text('Masuk ke Sparein', style: text.headlineSmall),
             const SizedBox(height: 4),
             Text(
-              'Masuk dengan akun Sparein. Member bisa melihat harga, '
-              'Contributor bisa menambah suku cadang.',
+              'Satu akun untuk semua fitur: lihat harga suku cadang, '
+              'simpan panduan, dan catat perbaikanmu.',
               style: text.bodyMedium?.copyWith(color: AppColors.muted),
             ),
             const SizedBox(height: 24),
@@ -92,6 +93,7 @@ class _PartsLoginPageState extends State<PartsLoginPage> {
             TextFormField(
               key: const ValueKey('login-username'),
               controller: _username,
+              autofillHints: const [AutofillHints.username],
               textInputAction: TextInputAction.next,
               validator: (value) =>
                   (value ?? '').trim().isEmpty ? 'Username wajib diisi.' : null,
@@ -102,6 +104,7 @@ class _PartsLoginPageState extends State<PartsLoginPage> {
               key: const ValueKey('login-password'),
               controller: _password,
               obscureText: _hidePassword,
+              autofillHints: const [AutofillHints.password],
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _submit(),
               decoration: InputDecoration(
@@ -128,6 +131,18 @@ class _PartsLoginPageState extends State<PartsLoginPage> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Text('Masuk'),
+            ),
+            const SizedBox(height: 16),
+            Wrap(
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('Belum punya akun?', style: text.bodyMedium),
+                TextButton(
+                  onPressed: _loading ? null : _openRegister,
+                  child: const Text('Daftar'),
+                ),
+              ],
             ),
           ],
         ),

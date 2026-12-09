@@ -1,11 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/auth/sign_in_page.dart';
 import 'package:sparein_mobile/core/network/api_client.dart';
 import 'package:sparein_mobile/core/theme/app_colors.dart';
 import 'package:sparein_mobile/core/widgets/info_note.dart';
 import 'package:sparein_mobile/modules/parts/models/part.dart';
 import 'package:sparein_mobile/modules/parts/models/part_draft.dart';
-import 'package:sparein_mobile/modules/parts/parts_login_page.dart';
 import 'package:sparein_mobile/modules/parts/parts_service.dart';
 import 'package:sparein_mobile/modules/parts/widgets/parts_widgets.dart';
 
@@ -210,7 +210,7 @@ class _PartFormPageState extends State<PartFormPage> {
         final signedIn = await Navigator.push<bool>(
           context,
           MaterialPageRoute(
-            builder: (_) => PartsLoginPage(service: widget.service),
+            builder: (_) => SignInPage(service: widget.service.authService),
           ),
         );
         if (!mounted) return;

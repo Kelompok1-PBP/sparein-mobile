@@ -1,17 +1,8 @@
+import 'package:sparein_mobile/core/auth/auth_service.dart';
 import 'package:sparein_mobile/core/auth/auth_state.dart';
 import 'package:sparein_mobile/core/network/api_client.dart';
 import 'package:sparein_mobile/modules/parts/models/part.dart';
 import 'package:sparein_mobile/modules/parts/models/part_draft.dart';
-
-/// Login ditolak sebelum dikirim, misal karena alamat server bukan HTTPS.
-class PartsLoginException implements Exception {
-  const PartsLoginException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => message;
-}
 
 /// Pemanggilan web service Django REST Framework untuk modul M4 Parts.
 class PartsService {
@@ -21,10 +12,6 @@ class PartsService {
 
   static const path = '/api/v1/parts/';
   static const devicesPath = '/api/v1/devices/';
-  static const tokenPath = '/api/v1/auth/token/';
-
-  /// Host pengembangan yang boleh dipakai login tanpa HTTPS.
-  static const _localHosts = {'localhost', '127.0.0.1', '10.0.2.2', '::1'};
 
   /// Batas halaman `/api/v1/devices/` yang diikuti.
   static const _maxDevicePages = 10;
@@ -58,25 +45,14 @@ class PartsService {
     return Part.fromJson(data);
   }
 
-  /// Tukar username dan password dengan token DRF, lalu simpan di [auth].
-  Future<void> login(String username, String password) async {
-    final base = Uri.parse(_api.baseUrl);
-    if (base.scheme != 'https' && !_localHosts.contains(base.host)) {
-      throw const PartsLoginException(
-        'Gunakan alamat HTTPS Sparein untuk masuk.',
-      );
-    }
-    final data = await _api.postJson(tokenPath, {
-      'username': username,
-      'password': password,
-    });
-    final token = data is Map<String, dynamic> ? data['token'] : null;
-    if (token is! String || token.isEmpty) {
-      throw const FormatException('Respons login tidak valid');
-    }
-    auth.signIn(token: token, username: username);
-  }
+  /// Layanan akun bersama yang memakai [ApiClient] yang sama.
+  AuthService get authService => AuthService(api: _api, auth: auth);
 
+  /// Masuk lewat layanan akun bersama, token disimpan di [auth].
+  Future<void> login(String username, String password) =>
+      authService.login(username, password);
+
+  /// Buang token lokal, misalnya setelah server menolak token lama.
   void logout() => auth.signOut();
 
   /// Semua perangkat untuk dropdown form, mengikuti `next` pagination DRF.

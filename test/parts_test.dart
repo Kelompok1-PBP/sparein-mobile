@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:sparein_mobile/core/auth/auth_service.dart';
 import 'package:sparein_mobile/core/auth/auth_state.dart';
 import 'package:sparein_mobile/core/network/api_client.dart';
 import 'package:sparein_mobile/modules/parts/models/part.dart';
@@ -545,7 +546,7 @@ void main() {
         );
         await expectLater(
           service.login('a', 'b'),
-          throwsA(isA<PartsLoginException>()),
+          throwsA(isA<AuthException>()),
         );
         expect(called, isFalse);
       },

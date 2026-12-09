@@ -1,28 +1,39 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/auth/auth_service.dart';
 import 'package:sparein_mobile/core/auth/auth_state.dart';
+import 'package:sparein_mobile/core/auth/register_page.dart';
+import 'package:sparein_mobile/core/auth/sign_in_page.dart';
 import 'package:sparein_mobile/core/theme/app_colors.dart';
-import 'package:sparein_mobile/modules/parts/parts_login_page.dart';
-import 'package:sparein_mobile/modules/parts/parts_service.dart';
 
 /// Menu akun dari avatar, ngikut frame mobile-menu-member di Figma.
-/// Login masih pakai halaman token yang sama dengan modul Suku Cadang.
+/// Masuk dan daftar di sini sama dengan yang dipakai semua modul.
 class AccountMenuPage extends StatelessWidget {
-  const AccountMenuPage({required this.auth, super.key});
+  const AccountMenuPage({required this.auth, this.service, super.key});
 
   final AuthState auth;
 
+  /// Diisi pas test, default-nya [AuthService] dengan [auth] ini.
+  final AuthService? service;
+
+  AuthService get _service => service ?? AuthService(auth: auth);
+
   Future<void> _signIn(BuildContext context) async {
     await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
-        builder: (_) => PartsLoginPage(service: PartsService(auth: auth)),
-      ),
+      MaterialPageRoute(builder: (_) => SignInPage(service: _service)),
     );
   }
 
-  void _signOut(BuildContext context) {
+  Future<void> _register(BuildContext context) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => RegisterPage(service: _service)),
+    );
+  }
+
+  Future<void> _signOut(BuildContext context) async {
     final messenger = ScaffoldMessenger.of(context);
-    auth.signOut();
-    Navigator.of(context).pop();
+    final navigator = Navigator.of(context);
+    await _service.logout();
+    navigator.pop();
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text('Kamu sudah keluar.')));
@@ -53,7 +64,7 @@ class AccountMenuPage extends StatelessWidget {
         builder: (context, _) => ListView(
           children: auth.isLoggedIn
               ? [
-                  _Identity(username: auth.username ?? ''),
+                  _Identity(username: auth.username ?? '', role: auth.role),
                   const Divider(height: 1),
                   _MenuItem(
                     icon: Icons.logout,
@@ -66,7 +77,8 @@ class AccountMenuPage extends StatelessWidget {
                   const Padding(
                     padding: EdgeInsets.all(16),
                     child: Text(
-                      'Masuk buat lihat harga, kontak penjual, dan nambah data.',
+                      'Masuk atau daftar buat lihat harga, simpan panduan, '
+                      'dan mencatat perbaikanmu.',
                       style: TextStyle(color: AppColors.muted),
                     ),
                   ),
@@ -77,6 +89,12 @@ class AccountMenuPage extends StatelessWidget {
                     color: AppColors.blue700,
                     onTap: () => _signIn(context),
                   ),
+                  _MenuItem(
+                    icon: Icons.person_add_alt,
+                    label: 'Daftar akun baru',
+                    color: AppColors.blue700,
+                    onTap: () => _register(context),
+                  ),
                 ],
         ),
       ),
@@ -85,9 +103,16 @@ class AccountMenuPage extends StatelessWidget {
 }
 
 class _Identity extends StatelessWidget {
-  const _Identity({required this.username});
+  const _Identity({required this.username, this.role});
 
   final String username;
+  final String? role;
+
+  static const _roleLabels = {
+    'member': 'Member',
+    'contributor': 'Contributor',
+    'admin': 'Admin',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -106,10 +131,21 @@ class _Identity extends StatelessWidget {
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text(
-              username,
-              style: Theme.of(context).textTheme.titleMedium,
-              overflow: TextOverflow.ellipsis,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  username,
+                  style: Theme.of(context).textTheme.titleMedium,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                if (_roleLabels[role] != null)
+                  Text(
+                    _roleLabels[role]!,
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: AppColors.muted),
+                  ),
+              ],
             ),
           ),
         ],
