@@ -1,9 +1,4 @@
-import 'package:json_annotation/json_annotation.dart';
-
-part 'device_option.g.dart';
-
 /// Perangkat dari `/api/v1/devices/`, cuma field yang dipakai di sini.
-@JsonSerializable(fieldRename: FieldRename.snake, createToJson: false)
 class DeviceOption {
   const DeviceOption({
     required this.slug,
@@ -13,15 +8,17 @@ class DeviceOption {
     this.imageUrl = '',
   });
 
-  factory DeviceOption.fromJson(Map<String, dynamic> json) =>
-      _$DeviceOptionFromJson(json);
+  factory DeviceOption.fromJson(Map<String, dynamic> json) => DeviceOption(
+    slug: json['slug'] as String,
+    name: json['name'] as String,
+    brand: json['brand'] as String? ?? '',
+    categoryName: json['category_name'] as String? ?? '',
+    imageUrl: json['image_url'] as String? ?? '',
+  );
 
   final String slug;
   final String name;
-  @JsonKey(defaultValue: '')
   final String brand;
-  @JsonKey(defaultValue: '')
   final String categoryName;
-  @JsonKey(defaultValue: '')
   final String imageUrl;
 }

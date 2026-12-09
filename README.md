@@ -95,8 +95,6 @@ Prasyarat: Flutter channel stable, Android SDK/emulator.
 
 ```bash
 flutter pub get
-# generate *.g.dart (jalankan lagi tiap model berubah):
-dart run build_runner build --delete-conflicting-outputs
 # Emulator Android -> Django di localhost komputer:
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 ```

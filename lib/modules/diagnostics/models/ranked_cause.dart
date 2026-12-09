@@ -1,9 +1,4 @@
-import 'package:json_annotation/json_annotation.dart';
-
-part 'ranked_cause.g.dart';
-
 /// Hasil `/api/v1/diagnose/`, urutannya udah dari server.
-@JsonSerializable(fieldRename: FieldRename.snake, createToJson: false)
 class RankedCause {
   const RankedCause({
     required this.title,
@@ -12,15 +7,17 @@ class RankedCause {
     this.note = '',
   });
 
-  factory RankedCause.fromJson(Map<String, dynamic> json) =>
-      _$RankedCauseFromJson(json);
+  factory RankedCause.fromJson(Map<String, dynamic> json) => RankedCause(
+    title: json['title'] as String,
+    likelihood: json['likelihood'] as String,
+    likelihoodLabel: json['likelihood_label'] as String? ?? '',
+    note: json['note'] as String? ?? '',
+  );
 
   final String title;
 
   /// high / medium / low
   final String likelihood;
-  @JsonKey(defaultValue: '')
   final String likelihoodLabel;
-  @JsonKey(defaultValue: '')
   final String note;
 }

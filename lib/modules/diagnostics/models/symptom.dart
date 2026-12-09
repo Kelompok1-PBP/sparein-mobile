@@ -1,9 +1,4 @@
-import 'package:json_annotation/json_annotation.dart';
-
-part 'symptom.g.dart';
-
 /// Gejala satu perangkat, sama kayak SymptomSerializer.
-@JsonSerializable(fieldRename: FieldRename.snake, createToJson: false)
 class Symptom {
   const Symptom({
     required this.id,
@@ -16,24 +11,27 @@ class Symptom {
     this.deviceName = '',
   });
 
-  factory Symptom.fromJson(Map<String, dynamic> json) =>
-      _$SymptomFromJson(json);
+  factory Symptom.fromJson(Map<String, dynamic> json) => Symptom(
+    id: (json['id'] as num).toInt(),
+    title: json['title'] as String,
+    slug: json['slug'] as String,
+    description: json['description'] as String? ?? '',
+    severity: json['severity'] as String? ?? 'medium',
+    severityLabel: json['severity_label'] as String? ?? '',
+    device: json['device'] as String? ?? '',
+    deviceName: json['device_name'] as String? ?? '',
+  );
 
   final int id;
   final String title;
   final String slug;
-  @JsonKey(defaultValue: '')
   final String description;
 
   /// low / medium / high
-  @JsonKey(defaultValue: 'medium')
   final String severity;
-  @JsonKey(defaultValue: '')
   final String severityLabel;
 
   /// slug perangkatnya
-  @JsonKey(defaultValue: '')
   final String device;
-  @JsonKey(defaultValue: '')
   final String deviceName;
 }
