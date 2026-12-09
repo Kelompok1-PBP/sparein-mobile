@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -8,6 +10,7 @@ import 'package:sparein_mobile/core/auth/auth_state.dart';
 import 'package:sparein_mobile/core/network/api_client.dart';
 import 'package:sparein_mobile/modules/parts/models/part.dart';
 import 'package:sparein_mobile/modules/parts/models/part_draft.dart';
+import 'package:sparein_mobile/modules/parts/part_detail_page.dart';
 import 'package:sparein_mobile/modules/parts/parts_page.dart';
 import 'package:sparein_mobile/modules/parts/parts_service.dart';
 import 'package:sparein_mobile/modules/parts/widgets/parts_widgets.dart';
@@ -84,7 +87,7 @@ http.Response _json(Object body, [int status = 200]) =>
 class _FakeBackend {
   final requests = <http.Request>[];
   int listCalls = 0;
-  http.Response Function() onCreate = () => _json({
+  FutureOr<http.Response> Function() onCreate = () => _json({
     ..._detailJson,
     'name': 'Baterai Galaxy A52',
     'slug': 'baterai-galaxy-a52',
@@ -114,7 +117,7 @@ class _FakeBackend {
                 'non_field_errors': ['Tidak bisa masuk.'],
               }, 400);
       case ('POST', '/api/v1/parts/'):
-        return onCreate();
+        return await onCreate();
     }
     return http.Response('', 404);
   });
@@ -145,15 +148,16 @@ Future<(AuthState, _FakeBackend)> _pumpPartsPage(
   return (auth, backend);
 }
 
-Finder _field(String label) => find.widgetWithText(TextFormField, label);
+/// Kolom form berdasarkan `ValueKey`, karena labelnya ada di luar kolom.
+Finder _field(String key) => find.byKey(ValueKey(key));
 
 Future<void> _openForm(WidgetTester tester) async {
   await tester.tap(find.text('Tambah'));
   await tester.pumpAndSettle();
 }
 
-Future<void> _pick(WidgetTester tester, String label, String item) async {
-  final field = find.widgetWithText(DropdownButtonFormField<String>, label);
+Future<void> _pick(WidgetTester tester, String key, String item) async {
+  final field = _field(key);
   await tester.ensureVisible(field);
   await tester.pumpAndSettle();
   await tester.tap(field);
@@ -163,14 +167,73 @@ Future<void> _pick(WidgetTester tester, String label, String item) async {
 }
 
 Future<void> _fillRequired(WidgetTester tester) async {
-  await tester.enterText(_field('Nama suku cadang'), 'Baterai Galaxy A52');
-  await _pick(tester, 'Kategori', 'Baterai');
-  await _pick(tester, 'Perangkat', 'Galaxy A52');
+  await tester.enterText(_field('part-name'), 'Baterai Galaxy A52');
+  await _pick(tester, 'part-category', 'Baterai');
+  await _pick(tester, 'part-device', 'Galaxy A52');
 }
 
+/// Tombol simpan ada di akhir form, jadi digulir dulu.
 Future<void> _save(WidgetTester tester) async {
-  await tester.tap(find.text('Simpan'));
+  final save = find.widgetWithText(FilledButton, 'Simpan suku cadang');
+  await tester.ensureVisible(save);
   await tester.pumpAndSettle();
+  await tester.tap(save);
+  await tester.pumpAndSettle();
+}
+
+/// Buka [PartDetailPage] langsung dengan respons detail [json].
+Future<void> _pumpDetail(
+  WidgetTester tester, {
+  Map<String, Object?> json = _detailJson,
+}) async {
+  final service = PartsService(
+    api: ApiClient(
+      baseUrl: 'http://host',
+      client: MockClient((_) async => _json(json)),
+    ),
+  );
+  await tester.pumpWidget(
+    MaterialApp(
+      home: PartDetailPage(
+        slug: 'baterai-iphone-11',
+        title: 'Baterai iPhone 11',
+        service: service,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Gulir halaman detail sampai [finder] kelihatan. Gambar persegi di atas
+/// mendorong isi lain ke bawah layar test.
+Future<void> _scrollDetailTo(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(
+    finder,
+    200,
+    scrollable: find
+        .descendant(
+          of: find.byType(PartDetailPage),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.pumpAndSettle();
+}
+
+/// Catat teks yang disalin ke clipboard selama test.
+List<String> _captureClipboard(WidgetTester tester) {
+  final copied = <String>[];
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {
+    if (call.method == 'Clipboard.setData') {
+      copied.add((call.arguments as Map)['text'] as String);
+    }
+    return null;
+  });
+  addTearDown(
+    () => messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+  );
+  return copied;
 }
 
 /// Service dengan MockClient. [calls] mencatat setiap URL yang dipanggil.
@@ -266,7 +329,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Ada 2 suku cadang'), findsOneWidget);
-    expect(find.text('Mulai Rp185.000 · 2 toko'), findsOneWidget);
+    expect(find.text('Mulai Rp185.000'), findsOneWidget);
     // kartu sekarang lebih tinggi (gambar besar), jadi kartu kedua perlu digulir
     final list = find.byWidgetPredicate(
       (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
@@ -284,18 +347,119 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(calls.last.path, '/api/v1/parts/baterai-iphone-11/');
-    expect(find.text('Tempat beli'), findsOneWidget);
-    expect(find.text('Sinar Ponsel'), findsOneWidget);
+    // urutan dari atas ke bawah, karena isi di atas lepas saat digulir jauh
+    final summary = find.text('Kisaran Rp185.000 sampai Rp210.000 dari 2 toko');
+    await _scrollDetailTo(tester, summary);
+    expect(summary, findsOneWidget);
+    await _scrollDetailTo(tester, find.text('iPhone 11'));
     expect(find.text('iPhone 11'), findsOneWidget);
-    expect(
-      find.text('Kisaran Rp185.000 sampai Rp210.000 dari 2 toko'),
-      findsOneWidget,
-    );
+    await _scrollDetailTo(tester, find.text('Tempat beli'));
+    expect(find.text('Tempat beli'), findsOneWidget);
+    await _scrollDetailTo(tester, find.text('Sinar Ponsel'));
+    expect(find.text('Sinar Ponsel'), findsOneWidget);
 
     await tester.pageBack();
     await tester.pumpAndSettle();
     // balik ke daftar di posisi gulir yang sama
     expect(find.text('Baterai iPhone 11'), findsOneWidget);
+  });
+
+  testWidgets('kartu daftar: tamu diajak masuk untuk lihat harga', (
+    tester,
+  ) async {
+    final service = PartsService(
+      api: ApiClient(
+        baseUrl: 'http://host',
+        client: MockClient(
+          (_) async => _json({
+            'results': [
+              {
+                'id': 1,
+                'name': 'Baterai iPhone 11',
+                'slug': 'baterai-iphone-11',
+                'category': 'battery',
+                'category_label': 'Baterai',
+                'source_count': 2,
+              },
+            ],
+          }),
+        ),
+      ),
+    );
+    await tester.pumpWidget(MaterialApp(home: PartsPage(service: service)));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Masuk untuk lihat harga'), findsOneWidget);
+    expect(find.textContaining('Mulai'), findsNothing);
+  });
+
+  group('detail suku cadang', () {
+    testWidgets('kunjungi toko gagal: tautan disalin dan ada pesan', (
+      tester,
+    ) async {
+      final copied = _captureClipboard(tester);
+      // Platform menjawab false: tidak ada aplikasi yang bisa membuka tautan.
+      final launched = <Object?>[];
+      const launcher = MethodChannel('plugins.flutter.io/url_launcher');
+      final messenger = tester.binding.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(launcher, (call) async {
+        launched.add((call.arguments as Map)['url']);
+        return false;
+      });
+      addTearDown(() => messenger.setMockMethodCallHandler(launcher, null));
+      await _pumpDetail(tester);
+
+      final visit = find.widgetWithText(OutlinedButton, 'Kunjungi toko');
+      await _scrollDetailTo(tester, visit);
+      await tester.tap(visit.first);
+      await tester.pumpAndSettle();
+
+      expect(launched, ['https://example.com/baterai']);
+      expect(copied, ['https://example.com/baterai']);
+      expect(
+        find.text('Tidak bisa membuka toko. Tautan disalin.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('ketuk nomor part menyalinnya', (tester) async {
+      final copied = _captureClipboard(tester);
+      await _pumpDetail(tester);
+
+      final number = find.text('Nomor part: BAT-IP11');
+      await _scrollDetailTo(tester, number);
+      expect(find.byTooltip('Salin nomor part'), findsNothing);
+      await tester.tap(number);
+      await tester.pumpAndSettle();
+
+      expect(copied, ['BAT-IP11']);
+      expect(find.text('Nomor part disalin'), findsOneWidget);
+    });
+
+    testWidgets('tamu melihat ajakan masuk di posisi harga', (tester) async {
+      await _pumpDetail(
+        tester,
+        json: {
+          ..._detailJson,
+          'sources': [
+            {
+              'vendor_name': 'Sinar Ponsel',
+              'city': 'Depok',
+              'url': 'https://example.com/baterai',
+              'last_checked': '2026-10-27',
+            },
+          ],
+        },
+      );
+
+      final summary = find.text('Harga dan kontak penjual cuma buat member.');
+      await _scrollDetailTo(tester, summary);
+      expect(summary, findsOneWidget);
+      await _scrollDetailTo(tester, find.text('Masuk untuk lihat harga'));
+      expect(find.text('Masuk untuk lihat harga'), findsOneWidget);
+      expect(find.text('Rp185.000'), findsNothing);
+      expect(find.textContaining('Kontak:'), findsNothing);
+    });
   });
 
   testWidgets('pencarian dan chip kategori dikirim sebagai query', (
@@ -343,6 +507,25 @@ void main() {
 
     expect(find.text('Ada 2 suku cadang'), findsOneWidget);
     expect(calls, hasLength(2));
+  });
+
+  testWidgets('halaman masuk: judul di isi halaman, kolom wajib diisi', (
+    tester,
+  ) async {
+    await _pumpPartsPage(tester);
+    await tester.tap(find.byTooltip('Masuk'));
+    await tester.pumpAndSettle();
+
+    // AppBar tanpa judul, judul pindah ke isi halaman
+    final appBar = tester.widget<AppBar>(find.byType(AppBar).last);
+    expect(appBar.title, isNull);
+    expect(find.text('Masuk ke Sparein'), findsOneWidget);
+
+    await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
+    await tester.pumpAndSettle();
+    expect(find.text('Username wajib diisi.'), findsOneWidget);
+    expect(find.text('Password wajib diisi.'), findsOneWidget);
+    expect(find.byType(DangerNote), findsNothing);
   });
 
   group('PartsService auth', () {
@@ -465,14 +648,25 @@ void main() {
       await _openForm(tester);
       expect(find.text('Masuk ke Sparein'), findsOneWidget);
 
-      await tester.enterText(_field('Username'), 'kontributor');
-      await tester.enterText(_field('Password'), 'salah');
+      final username = find.byKey(const ValueKey('login-username'));
+      final password = find.byKey(const ValueKey('login-password'));
+      await tester.enterText(username, 'kontributor');
+      await tester.enterText(password, 'salah');
       await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
       await tester.pumpAndSettle();
       expect(find.text('Username atau password salah.'), findsOneWidget);
       expect(auth.isLoggedIn, isFalse);
+      // pesan gagal tampil di kotak merah, bukan snackbar
+      expect(
+        find.descendant(
+          of: find.byType(DangerNote),
+          matching: find.text('Username atau password salah.'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byType(SnackBar), findsNothing);
 
-      await tester.enterText(_field('Password'), 'benar');
+      await tester.enterText(password, 'benar');
       await tester.tap(find.widgetWithText(FilledButton, 'Masuk'));
       await tester.pumpAndSettle();
       expect(auth.token, 'abc');
@@ -489,9 +683,9 @@ void main() {
       // Toko kosong semua: kolom toko tidak wajib.
       expect(find.text('Kota wajib diisi.'), findsNothing);
 
-      await tester.enterText(_field('Nama toko'), 'Toko Contoh');
-      await tester.enterText(_field('Harga (Rp)'), '0');
-      await tester.enterText(_field('Link toko'), 'http://toko.example');
+      await tester.enterText(_field('source-vendor'), 'Toko Contoh');
+      await tester.enterText(_field('source-price'), '0');
+      await tester.enterText(_field('source-url'), 'http://toko.example');
       await _save(tester);
       expect(find.text('Kota wajib diisi.'), findsOneWidget);
       expect(find.text('Harga minimal Rp 1.'), findsOneWidget);
@@ -505,10 +699,10 @@ void main() {
       final (_, backend) = await _pumpPartsPage(tester, loggedIn: true);
       await _openForm(tester);
       await _fillRequired(tester);
-      await tester.enterText(_field('Nama toko'), 'Toko Contoh');
-      await tester.enterText(_field('Kota'), 'Depok');
-      await tester.enterText(_field('Harga (Rp)'), '185000');
-      await tester.enterText(_field('Link toko'), 'https://toko.example/b');
+      await tester.enterText(_field('source-vendor'), 'Toko Contoh');
+      await tester.enterText(_field('source-city'), 'Depok');
+      await tester.enterText(_field('source-price'), '185000');
+      await tester.enterText(_field('source-url'), 'https://toko.example/b');
       final listCalls = backend.listCalls;
       await _save(tester);
 
@@ -571,18 +765,61 @@ void main() {
       expect(find.text('Tambah suku cadang'), findsOneWidget);
     });
 
-    testWidgets('reset mengosongkan kolom dan pilihan', (tester) async {
-      await _pumpPartsPage(tester, loggedIn: true);
+    testWidgets('batal menutup form tanpa kirim dan tanpa muat ulang', (
+      tester,
+    ) async {
+      final (_, backend) = await _pumpPartsPage(tester, loggedIn: true);
       await _openForm(tester);
       await _fillRequired(tester);
-      await tester.tap(find.text('Reset'));
+      final listCalls = backend.listCalls;
+
+      final cancel = find.widgetWithText(OutlinedButton, 'Batal');
+      await tester.ensureVisible(cancel);
+      await tester.pumpAndSettle();
+      await tester.tap(cancel);
       await tester.pumpAndSettle();
 
-      final name = tester.widget<TextFormField>(_field('Nama suku cadang'));
-      expect(name.controller!.text, isEmpty);
-      await _save(tester);
-      expect(find.text('Pilih kategori.'), findsOneWidget);
-      expect(find.text('Pilih perangkat.'), findsOneWidget);
+      expect(find.text('Tambah suku cadang'), findsNothing);
+      expect(backend.creates, isEmpty);
+      expect(backend.listCalls, listCalls);
+    });
+
+    testWidgets('selama menyimpan ada spinner dan tidak terkirim dua kali', (
+      tester,
+    ) async {
+      final (_, backend) = await _pumpPartsPage(tester, loggedIn: true);
+      final response = Completer<http.Response>();
+      backend.onCreate = () => response.future;
+      await _openForm(tester);
+      await _fillRequired(tester);
+
+      final save = find.widgetWithText(FilledButton, 'Simpan suku cadang');
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pump();
+      expect(
+        find.descendant(
+          of: find.byType(FilledButton),
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+      // ketukan kedua diserap selama request berjalan
+      await tester.tap(find.byType(FilledButton), warnIfMissed: false);
+      await tester.pump();
+      expect(backend.creates, hasLength(1));
+
+      response.complete(
+        _json({
+          ..._detailJson,
+          'name': 'Baterai Galaxy A52',
+          'slug': 'baterai-galaxy-a52',
+        }, 201),
+      );
+      await tester.pumpAndSettle();
+      expect(backend.creates, hasLength(1));
+      expect(find.text('Baterai Galaxy A52 tersimpan.'), findsOneWidget);
     });
   });
 }

@@ -1,8 +1,11 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/theme/app_colors.dart';
+import 'package:sparein_mobile/core/widgets/info_note.dart';
 import 'package:sparein_mobile/modules/parts/models/part.dart';
 import 'package:sparein_mobile/modules/parts/parts_service.dart';
 import 'package:sparein_mobile/modules/parts/widgets/parts_widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// Data toko yang lebih lama dari ini ditandai mungkin sudah berubah.
 const _staleDays = 30;
@@ -62,6 +65,20 @@ class _PartDetailPageState extends State<PartDetailPage> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
+  /// Buka toko di aplikasi luar. Kalau gagal, tautannya disalin supaya tetap
+  /// bisa dibuka manual.
+  Future<void> _openStore(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri != null) {
+      try {
+        if (await launchUrl(uri, mode: LaunchMode.externalApplication)) return;
+      } catch (_) {
+        // Lanjut salin tautan di bawah.
+      }
+    }
+    await _copy(url, 'Tidak bisa membuka toko. Tautan disalin.');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -88,7 +105,11 @@ class _PartDetailPageState extends State<PartDetailPage> {
           }
           return RefreshIndicator(
             onRefresh: _refresh,
-            child: _PartDetail(part: snapshot.requireData, onCopy: _copy),
+            child: _PartDetail(
+              part: snapshot.requireData,
+              onCopy: _copy,
+              onOpenStore: _openStore,
+            ),
           );
         },
       ),
@@ -97,10 +118,15 @@ class _PartDetailPageState extends State<PartDetailPage> {
 }
 
 class _PartDetail extends StatelessWidget {
-  const _PartDetail({required this.part, required this.onCopy});
+  const _PartDetail({
+    required this.part,
+    required this.onCopy,
+    required this.onOpenStore,
+  });
 
   final Part part;
   final void Function(String text, String message) onCopy;
+  final void Function(String url) onOpenStore;
 
   String get _priceSummary {
     final sources = part.sources;
@@ -121,176 +147,235 @@ class _PartDetail extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
+    final muted = text.bodyMedium?.copyWith(color: AppColors.muted);
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(16),
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PartThumbnail(imageUrl: part.imageUrl, size: 72),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  CategoryBadge(part.categoryLabel),
-                  const SizedBox(height: 4),
-                  Text(part.name, style: theme.textTheme.titleLarge),
-                  if (part.partNumber.isNotEmpty)
-                    Row(
-                      children: [
-                        Text(
-                          part.partNumber,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            fontFamily: 'monospace',
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'Salin nomor part',
-                          visualDensity: VisualDensity.compact,
-                          iconSize: 18,
-                          icon: const Icon(Icons.copy_outlined),
-                          onPressed: () =>
-                              onCopy(part.partNumber, 'Nomor part disalin'),
-                        ),
-                      ],
-                    ),
-                ],
+        Card(
+          margin: EdgeInsets.zero,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: AspectRatio(
+              aspectRatio: 1,
+              child: PartThumbnail(
+                imageUrl: part.imageUrl,
+                height: double.infinity,
               ),
             ),
-          ],
-        ),
-        if (part.description.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(part.description),
-        ],
-        const SizedBox(height: 8),
-        Text(
-          _priceSummary,
-          style: theme.textTheme.titleSmall?.copyWith(
-            color: theme.colorScheme.primary,
           ),
         ),
-        const SizedBox(height: 24),
-        Text('Cocok untuk perangkat', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 16),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: CategoryBadge(part.categoryLabel),
+        ),
         const SizedBox(height: 8),
-        if (part.compatibilities.isEmpty)
-          const Text('Belum ada perangkat yang dicatat.')
-        else
-          Card(
-            margin: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (final c in part.compatibilities)
-                  ListTile(
-                    leading: const Icon(Icons.smartphone_outlined),
-                    title: Text(c.deviceName),
-                    subtitle: c.note.isEmpty ? null : Text(c.note),
-                  ),
-              ],
+        Text(part.name, style: text.headlineSmall),
+        if (part.partNumber.isNotEmpty)
+          Tooltip(
+            message: 'Ketuk untuk menyalin',
+            child: InkWell(
+              borderRadius: BorderRadius.circular(4),
+              onTap: () => onCopy(part.partNumber, 'Nomor part disalin'),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.inventory_2_outlined,
+                      size: 16,
+                      color: AppColors.muted,
+                    ),
+                    const SizedBox(width: 6),
+                    Flexible(
+                      child: Text(
+                        'Nomor part: ${part.partNumber}',
+                        style: muted,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
+        if (part.description.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(part.description, style: text.bodyLarge),
+        ],
+        const SizedBox(height: 12),
+        Text(
+          _priceSummary,
+          style: text.titleMedium?.copyWith(color: AppColors.ink),
+        ),
         const SizedBox(height: 24),
-        Text('Tempat beli', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 4),
+        Text('Cocok untuk perangkat', style: text.titleLarge),
+        const SizedBox(height: 8),
+        if (part.compatibilities.isEmpty)
+          Text('Belum ada perangkat yang dicatat.', style: muted)
+        else
+          for (final c in part.compatibilities) _DeviceCard(compatibility: c),
+        const SizedBox(height: 24),
+        Text('Tempat beli', style: text.titleLarge),
+        const SizedBox(height: 8),
         if (part.sources.isEmpty)
-          const Text('Belum ada toko yang terdaftar buat suku cadang ini.')
-        else ...[
           Text(
-            'Sparein tidak menjual barang. Harga bisa berubah, '
-            'selalu cek lagi di toko sebelum beli.',
-            style: theme.textTheme.bodySmall,
+            'Belum ada toko yang terdaftar buat suku cadang ini.',
+            style: muted,
+          )
+        else ...[
+          const InfoNote(
+            'Harga bisa berubah, cek lagi di toko sebelum membeli.',
           ),
           const SizedBox(height: 8),
-          for (final s in part.sources) _SourceCard(source: s, onCopy: onCopy),
+          for (final s in part.sources)
+            _SourceCard(source: s, onOpen: onOpenStore),
         ],
       ],
     );
   }
 }
 
-class _SourceCard extends StatelessWidget {
-  const _SourceCard({required this.source, required this.onCopy});
+class _DeviceCard extends StatelessWidget {
+  const _DeviceCard({required this.compatibility});
 
-  final PartSource source;
-  final void Function(String text, String message) onCopy;
+  final PartCompatibility compatibility;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
+    final note = compatibility.note;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            Container(
+              width: 64,
+              height: 64,
+              decoration: BoxDecoration(
+                color: AppColors.blue50,
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: const Icon(
+                Icons.smartphone_outlined,
+                size: 28,
+                color: AppColors.blue300,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(compatibility.deviceName, style: text.titleMedium),
+                  if (note.isNotEmpty)
+                    Text(
+                      note,
+                      style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SourceCard extends StatelessWidget {
+  const _SourceCard({required this.source, required this.onOpen});
+
+  final PartSource source;
+  final void Function(String url) onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final muted = text.bodyMedium?.copyWith(color: AppColors.muted);
     final checked = source.lastChecked;
     final stale =
         checked != null &&
         DateTime.now().difference(checked).inDays > _staleDays;
     final contact = source.contact ?? '';
+    final price = source.price;
     return Card(
-      margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+        padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    source.vendorName,
-                    style: theme.textTheme.titleSmall,
+            Text(source.vendorName, style: text.titleMedium),
+            if (source.city.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.place_outlined,
+                    size: 16,
+                    color: AppColors.muted,
                   ),
-                ),
-                if (source.price != null)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text(source.city, style: muted)),
+                ],
+              ),
+            ],
+            const SizedBox(height: 8),
+            // Tamu tidak menerima harga dari API.
+            if (price != null)
+              Text(
+                formatRupiah(price),
+                style: text.titleMedium?.copyWith(color: AppColors.ink),
+              )
+            else
+              Text(
+                'Masuk untuk lihat harga',
+                style: text.bodyMedium?.copyWith(color: AppColors.blue600),
+              ),
+            if (contact.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text('Kontak: $contact', style: muted),
+            ],
+            if (checked != null) ...[
+              const SizedBox(height: 4),
+              Row(
+                children: [
+                  Flexible(
                     child: Text(
-                      formatRupiah(source.price!),
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
+                      'Dicek ${daysAgo(checked).toLowerCase()}',
+                      style: muted,
                     ),
                   ),
-              ],
-            ),
-            const SizedBox(height: 2),
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    [
-                      source.city,
-                      if (checked != null) 'Dicek ${daysAgo(checked)}',
-                    ].where((s) => s.isNotEmpty).join(' · '),
-                    style: theme.textTheme.bodySmall,
-                  ),
-                ),
-                if (stale)
-                  Tooltip(
-                    message:
-                        'Data lebih dari $_staleDays hari, '
-                        'mungkin sudah berubah',
-                    child: Padding(
-                      padding: const EdgeInsets.only(left: 4),
-                      child: Icon(
-                        Icons.warning_amber_rounded,
-                        size: 16,
-                        color: theme.colorScheme.error,
+                  if (stale)
+                    const Tooltip(
+                      message:
+                          'Data lebih dari $_staleDays hari, '
+                          'mungkin sudah berubah',
+                      child: Padding(
+                        padding: EdgeInsets.only(left: 4),
+                        child: Icon(
+                          Icons.warning_amber_rounded,
+                          size: 16,
+                          color: AppColors.warning,
+                        ),
                       ),
                     ),
-                  ),
-              ],
-            ),
-            if (contact.isNotEmpty)
-              Text('Kontak: $contact', style: theme.textTheme.bodySmall),
-            if (source.url.isNotEmpty)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () => onCopy(source.url, 'Tautan toko disalin'),
-                  icon: const Icon(Icons.link, size: 18),
-                  label: const Text('Salin tautan toko'),
+                ],
+              ),
+            ],
+            if (source.url.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: () => onOpen(source.url),
+                  icon: const Icon(Icons.open_in_new, size: 18),
+                  label: const Text('Kunjungi toko'),
                 ),
               ),
+            ],
           ],
         ),
       ),

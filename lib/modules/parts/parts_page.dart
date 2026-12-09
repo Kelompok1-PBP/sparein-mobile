@@ -319,11 +319,14 @@ class _PartsPageState extends State<PartsPage> {
   }
 }
 
+/// Tamu tidak menerima harga dari API, padahal tokonya ada.
+bool _priceHidden(Part part) =>
+    part.sourceCount > 0 && part.lowestPrice == null;
+
 String _priceSummary(Part part) {
   if (part.sourceCount == 0) return 'Harga belum tersedia';
-  final price = part.lowestPrice;
-  if (price == null) return 'Harga untuk member · ${part.sourceCount} toko';
-  return 'Mulai ${formatRupiah(price)} · ${part.sourceCount} toko';
+  if (_priceHidden(part)) return 'Masuk untuk lihat harga';
+  return 'Mulai ${formatRupiah(part.lowestPrice!)}';
 }
 
 class _PartCard extends StatelessWidget {
@@ -366,7 +369,9 @@ class _PartCard extends StatelessWidget {
               const SizedBox(height: 6),
               Text(
                 _priceSummary(part),
-                style: text.titleMedium?.copyWith(fontSize: 15),
+                style: _priceHidden(part)
+                    ? text.bodyMedium?.copyWith(color: AppColors.blue600)
+                    : text.titleMedium?.copyWith(fontSize: 15),
               ),
             ],
           ),
