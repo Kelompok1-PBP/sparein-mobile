@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sparein_mobile/core/theme/app_colors.dart';
 
@@ -24,7 +25,12 @@ ThemeData buildAppTheme() {
 
   final radius8 = BorderRadius.circular(8);
   const buttonSize = Size.fromHeight(44);
-  const buttonText = TextStyle(fontSize: 16, fontWeight: FontWeight.w600);
+  // gaya teks komponen diturunkan dari tipografi Material biar fontnya ikut tema
+  final base = Typography.material2021(platform: defaultTargetPlatform).black;
+  final buttonText = base.labelLarge!.copyWith(
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+  );
 
   return ThemeData(
     useMaterial3: true,
@@ -63,7 +69,7 @@ ThemeData buildAppTheme() {
       ),
       labelLarge: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     ),
-    appBarTheme: const AppBarTheme(
+    appBarTheme: AppBarTheme(
       backgroundColor: AppColors.white,
       foregroundColor: AppColors.ink,
       surfaceTintColor: Colors.transparent,
@@ -71,12 +77,12 @@ ThemeData buildAppTheme() {
       scrolledUnderElevation: 0,
       toolbarHeight: 56,
       centerTitle: false,
-      titleTextStyle: TextStyle(
+      titleTextStyle: base.titleLarge!.copyWith(
         fontSize: 18,
         fontWeight: FontWeight.w600,
         color: AppColors.ink,
       ),
-      shape: Border(bottom: BorderSide(color: AppColors.blue200)),
+      shape: const Border(bottom: BorderSide(color: AppColors.blue200)),
     ),
     navigationBarTheme: NavigationBarThemeData(
       backgroundColor: AppColors.white,
@@ -87,12 +93,12 @@ ThemeData buildAppTheme() {
       indicatorShape: const StadiumBorder(),
       labelTextStyle: WidgetStateProperty.resolveWith(
         (states) => states.contains(WidgetState.selected)
-            ? const TextStyle(
+            ? base.labelMedium!.copyWith(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
                 color: AppColors.blue700,
               )
-            : const TextStyle(
+            : base.labelMedium!.copyWith(
                 fontSize: 12,
                 fontWeight: FontWeight.w500,
                 color: AppColors.muted,
@@ -177,15 +183,15 @@ ThemeData buildAppTheme() {
         borderSide: const BorderSide(color: AppColors.danger),
       ),
     ),
-    chipTheme: const ChipThemeData(
+    chipTheme: ChipThemeData(
       backgroundColor: AppColors.blue100,
-      labelStyle: TextStyle(
+      labelStyle: base.labelMedium!.copyWith(
         fontSize: 12,
         fontWeight: FontWeight.w600,
         color: AppColors.blue700,
       ),
       side: BorderSide.none,
-      shape: StadiumBorder(),
+      shape: const StadiumBorder(),
     ),
     dividerTheme: const DividerThemeData(color: AppColors.blue100),
     snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
