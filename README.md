@@ -18,7 +18,7 @@
 
 Aplikasi mobile Flutter untuk **Sparein** — panduan perbaikan barang dan direktori suku cadang untuk menekan limbah elektronik. Proyek Akhir Semester PBP Gasal 2026/2027, **Kelompok 1**.
 
-> Status: kerangka awal (Checkpoint 1). Bagian bertanda `TODO` wajib dilengkapi sebelum tenggat.
+> Status: rilis akhir. Kelima modul sudah tersambung ke API Django dan tampilannya mengikuti desain Figma.
 
 ## Anggota Kelompok
 
@@ -63,7 +63,18 @@ Flutter (lib/modules/*) --HTTP/JSON--> Django REST Framework (PWS) --> Database
 
 Base URL diatur di [`lib/core/config/api_config.dart`](lib/core/config/api_config.dart) dan bisa di-override lewat `--dart-define=API_BASE_URL=...`.
 
-TODO: jelaskan alur autentikasi dan contoh request/response.
+Autentikasi pakai token DRF. Pengguna masuk lewat avatar di kanan atas, aplikasi mengirim username dan password ke `POST /api/v1/auth/token/`, lalu token yang didapat disimpan di memori (`AuthState`) dan dikirim di header `Authorization: Token <token>` oleh modul yang butuh login. Token hilang saat aplikasi ditutup. Modul Panduan masih memakai sesi login web (`/accounts/login/`) karena fitur menulis dan menyimpan panduan mengikuti alur situs.
+
+Contoh request dan respons:
+
+```http
+GET /api/v1/devices/?q=redmi
+Accept: application/json
+
+200 OK
+{"count": 1, "next": null, "previous": null,
+ "results": [{"slug": "redmi-note-10", "name": "Redmi Note 10", "brand": "Xiaomi", ...}]}
+```
 
 ## Desain
 
@@ -71,7 +82,7 @@ TODO: jelaskan alur autentikasi dan contoh request/response.
 
 ## Unduh APK
 
-- GitHub Releases: TODO
+- GitHub Releases: [Kelompok1-PBP/sparein-mobile/releases](https://github.com/Kelompok1-PBP/sparein-mobile/releases/latest)
 - Bitrise: TODO
 
 ## Menjalankan Secara Lokal
