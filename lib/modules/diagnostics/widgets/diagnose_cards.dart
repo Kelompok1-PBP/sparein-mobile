@@ -5,11 +5,14 @@ import 'package:sparein_mobile/modules/diagnostics/models/ranked_cause.dart';
 import 'package:sparein_mobile/modules/diagnostics/models/symptom.dart';
 import 'package:sparein_mobile/modules/diagnostics/widgets/severity_chip.dart';
 
-/// Kotak gambar perangkat, isinya ikon karena API belum kirim foto.
+/// Kotak gambar perangkat. Kalau foto kosong atau gagal dimuat, pakai ikon.
 class DeviceThumb extends StatelessWidget {
-  const DeviceThumb({this.size = 56, super.key});
+  const DeviceThumb({this.imageUrl = '', this.size = 56, super.key});
 
+  final String imageUrl;
   final double size;
+
+  static const icon = Icon(Icons.smartphone_outlined, color: AppColors.blue400);
 
   @override
   Widget build(BuildContext context) {
@@ -20,7 +23,14 @@ class DeviceThumb extends StatelessWidget {
         color: AppColors.blue50,
         borderRadius: BorderRadius.circular(8),
       ),
-      child: const Icon(Icons.smartphone_outlined, color: AppColors.blue400),
+      clipBehavior: Clip.antiAlias,
+      child: imageUrl.isEmpty
+          ? icon
+          : Image.network(
+              imageUrl,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) => icon,
+            ),
     );
   }
 }
@@ -48,7 +58,7 @@ class DeviceRow extends StatelessWidget {
           padding: const EdgeInsets.all(8),
           child: Row(
             children: [
-              const DeviceThumb(),
+              DeviceThumb(imageUrl: device.imageUrl),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

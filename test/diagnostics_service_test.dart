@@ -34,7 +34,7 @@ void main() {
         return http.Response(
           '{"count":1,"next":null,"previous":null,"results":['
           '{"name":"iPhone 11","slug":"iphone-11","brand":"Apple",'
-          '"category_name":"Ponsel"}]}',
+          '"category_name":"Ponsel","image_url":"https://img/x.jpg"}]}',
           200,
         );
       });
@@ -43,6 +43,7 @@ void main() {
       await service.fetchDevices(query: '  iphone ');
 
       expect(devices.single.categoryName, 'Ponsel');
+      expect(devices.single.imageUrl, 'https://img/x.jpg');
       expect(calls[0].toString(), 'http://host/api/v1/devices/');
       expect(calls[1].queryParameters, {'q': 'iphone'});
     },

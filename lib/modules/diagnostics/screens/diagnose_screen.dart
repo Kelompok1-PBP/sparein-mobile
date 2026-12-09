@@ -148,7 +148,7 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
         padding: const EdgeInsets.all(12),
         child: Row(
           children: [
-            const DeviceThumb(),
+            DeviceThumb(imageUrl: widget.device.imageUrl),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
