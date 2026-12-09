@@ -111,7 +111,7 @@ void main() {
 
     expect(calls.last.queryParametersAll['symptom'], ['1']);
     expect(find.text('Baterai sudah aus'), findsOneWidget);
-    expect(find.text('Tinggi'), findsOneWidget);
+    expect(find.text('Kemungkinan tinggi'), findsOneWidget);
   });
 
   testWidgets('tombol info membuka detail gejala', (tester) async {
@@ -125,6 +125,6 @@ void main() {
 
     expect(find.byType(SymptomDetailScreen), findsOneWidget);
     expect(find.text('Panas saat dicas'), findsOneWidget);
-    expect(find.text('hp-panas'), findsOneWidget);
+    expect(find.text('Kembali ke diagnosa'), findsOneWidget);
   });
 }

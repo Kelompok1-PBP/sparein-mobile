@@ -1,11 +1,13 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/theme/app_colors.dart';
+import 'package:sparein_mobile/core/widgets/info_note.dart';
 import 'package:sparein_mobile/modules/diagnostics/models/device_option.dart';
 import 'package:sparein_mobile/modules/diagnostics/models/ranked_cause.dart';
 import 'package:sparein_mobile/modules/diagnostics/models/symptom.dart';
 import 'package:sparein_mobile/modules/diagnostics/screens/symptom_detail_screen.dart';
 import 'package:sparein_mobile/modules/diagnostics/services/diagnostics_service.dart';
 import 'package:sparein_mobile/modules/diagnostics/widgets/load_error.dart';
-import 'package:sparein_mobile/modules/diagnostics/widgets/severity_chip.dart';
+import 'package:sparein_mobile/modules/diagnostics/widgets/diagnose_cards.dart';
 
 /// Centang gejala, terus muncul kemungkinan penyebabnya.
 class DiagnoseScreen extends StatefulWidget {
@@ -65,7 +67,7 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(widget.device.name)),
+      appBar: AppBar(title: const Text('Diagnosa masalah')),
       body: FutureBuilder<List<Symptom>>(
         future: _symptomsFuture,
         builder: (context, snapshot) {
@@ -81,39 +83,48 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
           }
 
           final symptoms = snapshot.data ?? const <Symptom>[];
-          if (symptoms.isEmpty) {
-            return const Center(
-              child: Text('Belum ada gejala untuk perangkat ini.'),
-            );
-          }
-
+          final text = Theme.of(context).textTheme;
           return RefreshIndicator(
             onRefresh: _reload,
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
-                const Padding(
-                  padding: EdgeInsets.all(8),
-                  child: Text('Centang gejala yang kamu alami.'),
+                _buildDeviceCard(),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Ganti perangkat'),
+                  ),
                 ),
+                const SizedBox(height: 8),
+                Text('Kemungkinan masalah', style: text.titleLarge),
+                const SizedBox(height: 8),
+                _buildRanking(),
+                const SizedBox(height: 16),
+                const InfoNote(
+                  'Hasil ini perkiraan. Kalau ragu atau barangnya berisiko, '
+                  'bawa ke teknisi.',
+                ),
+                const SizedBox(height: 24),
+                Text('Gejala yang kamu alami', style: text.titleLarge),
+                const SizedBox(height: 4),
+                Text(
+                  symptoms.isEmpty
+                      ? 'Belum ada gejala untuk perangkat ini.'
+                      : 'Centang yang kamu alami, boleh lebih dari satu.',
+                  style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                ),
+                const SizedBox(height: 12),
                 for (final symptom in symptoms)
-                  CheckboxListTile(
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: _ticked.contains(symptom.id),
-                    onChanged: (checked) => _toggle(symptom, checked ?? false),
-                    title: Text(symptom.title),
-                    subtitle: Align(
-                      alignment: Alignment.centerLeft,
-                      child: SeverityChip(
-                        severity: symptom.severity,
-                        label: symptom.severityLabel,
-                      ),
-                    ),
-                    secondary: IconButton(
-                      tooltip: 'Detail gejala',
-                      icon: const Icon(Icons.info_outline),
-                      onPressed: () => Navigator.push(
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: SymptomCheckCard(
+                      symptom: symptom,
+                      checked: _ticked.contains(symptom.id),
+                      onChanged: (checked) => _toggle(symptom, checked),
+                      onDetail: () => Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (_) => SymptomDetailScreen(symptom: symptom),
@@ -121,16 +132,6 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
                       ),
                     ),
                   ),
-                const Divider(height: 32),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text(
-                    'Kemungkinan penyebab',
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                _buildRanking(),
               ],
             ),
           );
@@ -139,14 +140,43 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
     );
   }
 
+  Widget _buildDeviceCard() {
+    final text = Theme.of(context).textTheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            const DeviceThumb(),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(widget.device.name, style: text.titleMedium),
+                  if (widget.device.brand.isNotEmpty)
+                    Text(
+                      widget.device.brand,
+                      style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildRanking() {
+    final muted = Theme.of(context).textTheme.bodyMedium
+        ?.copyWith(color: AppColors.muted);
     final rankingFuture = _rankingFuture;
     if (rankingFuture == null) {
-      return const Padding(
-        padding: EdgeInsets.all(8),
-        child: Text(
-          'Centang minimal satu gejala untuk melihat kemungkinan penyebab.',
-        ),
+      return Text(
+        'Centang minimal satu gejala untuk melihat kemungkinan penyebab.',
+        style: muted,
       );
     }
 
@@ -158,32 +188,27 @@ class _DiagnoseScreenState extends State<DiagnoseScreen> {
         }
 
         if (snapshot.hasError) {
-          return Padding(
-            padding: const EdgeInsets.all(8),
-            child: Text(
-              'Gagal menghitung penyebab. ${describeError(snapshot.error!)}',
-            ),
+          return Text(
+            'Gagal menghitung penyebab. ${describeError(snapshot.error!)}',
+            style: muted,
           );
         }
 
         final causes = snapshot.data ?? const <RankedCause>[];
         if (causes.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.all(8),
-            child: Text('Belum ada penyebab yang cocok dengan gejala ini.'),
+          return Text(
+            'Belum ada penyebab yang cocok dengan gejala ini.',
+            style: muted,
           );
         }
 
         return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (final cause in causes)
-              Card(
-                child: ListTile(
-                  title: Text(cause.title),
-                  subtitle: cause.note.isEmpty ? null : Text(cause.note),
-                  trailing: Chip(label: Text(cause.likelihoodLabel)),
-                ),
-              ),
+            Text('Ada ${causes.length} kemungkinan penyebab', style: muted),
+            const SizedBox(height: 8),
+            for (final (i, cause) in causes.indexed)
+              CauseCard(rank: i + 1, cause: cause),
           ],
         );
       },
