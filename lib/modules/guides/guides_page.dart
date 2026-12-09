@@ -1,6 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/auth/auth_service.dart';
+import 'package:sparein_mobile/core/auth/auth_state.dart';
+import 'package:sparein_mobile/core/auth/sign_in_page.dart';
 import 'package:sparein_mobile/core/widgets/page_header.dart';
 import 'package:sparein_mobile/core/widgets/sparein_app_bar.dart';
 import 'package:sparein_mobile/core/config/api_config.dart';
@@ -11,15 +14,20 @@ import 'package:sparein_mobile/modules/guides/guide_detail_page.dart';
 import 'package:sparein_mobile/modules/guides/guide_editor_page.dart';
 import 'package:sparein_mobile/modules/guides/guide_saved_page.dart';
 import 'package:sparein_mobile/modules/guides/guide_session.dart';
-import 'package:sparein_mobile/modules/guides/guide_sign_in_page.dart';
 import 'package:sparein_mobile/modules/guides/guide_widgets.dart';
 import 'package:sparein_mobile/modules/guides/repair_guide.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class GuidesPage extends StatefulWidget {
-  const GuidesPage({super.key, this.apiClient});
+  const GuidesPage({super.key, this.apiClient, this.auth, this.authService});
 
   final ApiClient? apiClient;
+
+  /// Diisi pas test, default-nya [AuthState.instance].
+  final AuthState? auth;
+
+  /// Diisi pas test, default-nya [AuthService] dengan [auth].
+  final AuthService? authService;
 
   @override
   State<GuidesPage> createState() => _GuidesPageState();
@@ -48,6 +56,29 @@ class _GuidesPageState extends State<GuidesPage> {
       baseUrl: widget.apiClient?.baseUrl ?? ApiConfig.baseUrl,
     );
     _api = widget.apiClient ?? ApiClient(client: _session);
+    // login dari mana pun ikut membuka sesi web panduan dengan akun yang sama
+    _auth.addCredentialHook(_openSession);
+    _auth.addListener(_onAuthChanged);
+  }
+
+  AuthState get _auth => widget.auth ?? AuthState.instance;
+
+  AuthService get _authService =>
+      widget.authService ?? AuthService(auth: _auth);
+
+  Future<void> _openSession(String username, String password) async {
+    await _session.signIn(username, password);
+    try {
+      final saved = await _bookmarks.get(_session.bookmarkAccount!);
+      if (mounted) setState(() => _saved = saved);
+    } catch (_) {
+      _notice('Simpanan di perangkat belum dapat dimuat.');
+    }
+    if (mounted) _reload();
+  }
+
+  void _onAuthChanged() {
+    if (!_auth.isLoggedIn && _session.signedIn) _signOut();
   }
 
   @override
@@ -60,6 +91,8 @@ class _GuidesPageState extends State<GuidesPage> {
 
   @override
   void dispose() {
+    _auth.removeCredentialHook(_openSession);
+    _auth.removeListener(_onAuthChanged);
     _search.dispose();
     _session.close();
     super.dispose();
@@ -135,18 +168,20 @@ class _GuidesPageState extends State<GuidesPage> {
       return false;
     }
     final signedIn = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => GuideSignInPage(session: _session)),
+      MaterialPageRoute(builder: (_) => SignInPage(service: _authService)),
     );
     if (!mounted || signedIn != true) return false;
-    try {
-      final saved = await _bookmarks.get(_session.bookmarkAccount!);
-      if (mounted) setState(() => _saved = saved);
-    } catch (_) {
-      _notice('Simpanan di perangkat belum dapat dimuat.');
+    if (!_session.signedIn) {
+      _notice('Sudah masuk, tapi sesi panduan belum terbuka. Coba lagi.');
+      return false;
     }
-    if (!mounted) return false;
-    _reload();
     return true;
+  }
+
+  /// Keluar dari akun di semua modul, sesi panduan ikut ditutup.
+  Future<void> _signOutEverywhere() async {
+    await _authService.logout();
+    if (_session.signedIn) await _signOut();
   }
 
   Future<void> _signOut() async {
@@ -276,7 +311,7 @@ class _GuidesPageState extends State<GuidesPage> {
                     _openSite(_session.link('/guides/import/'));
                   }
                   if (value == 'signin') _ensureSignedIn();
-                  if (value == 'signout') _signOut();
+                  if (value == 'signout') _signOutEverywhere();
                 },
                 itemBuilder: (_) => [
                   const PopupMenuItem(
