@@ -82,8 +82,12 @@ Accept: application/json
 
 ## Unduh APK
 
-- GitHub Releases: [Kelompok1-PBP/sparein-mobile/releases](https://github.com/Kelompok1-PBP/sparein-mobile/releases/latest)
+- GitHub Releases: [v1.0.0](https://github.com/Kelompok1-PBP/sparein-mobile/releases/tag/v1.0.0)
 - Bitrise: TODO
+
+## Video Promosi
+
+- [Video promosi situs web dan aplikasi Sparein](https://drive.google.com/drive/folders/15Vf7Xob1t32l6l52QXYpkcDK4y2kG3Bf?usp=sharing)
 
 ## Menjalankan Secara Lokal
 
