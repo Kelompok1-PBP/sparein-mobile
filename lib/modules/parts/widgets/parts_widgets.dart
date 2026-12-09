@@ -1,0 +1,137 @@
+import 'package:material_ui/material_ui.dart';
+
+/// `185000` -> `Rp185.000`.
+String formatRupiah(int value) {
+  final digits = value.abs().toString();
+  final buffer = StringBuffer();
+  for (var i = 0; i < digits.length; i++) {
+    if (i > 0 && (digits.length - i) % 3 == 0) buffer.write('.');
+    buffer.write(digits[i]);
+  }
+  return '${value < 0 ? '-' : ''}Rp$buffer';
+}
+
+/// `Hari ini`, `Kemarin`, atau `N hari lalu`.
+String daysAgo(DateTime date, {DateTime? now}) {
+  final today = DateUtils.dateOnly(now ?? DateTime.now());
+  final days = today.difference(DateUtils.dateOnly(date)).inDays;
+  if (days <= 0) return 'Hari ini';
+  if (days == 1) return 'Kemarin';
+  return '$days hari lalu';
+}
+
+class CategoryBadge extends StatelessWidget {
+  const CategoryBadge(this.label, {super.key});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.secondaryContainer,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall
+            ?.copyWith(color: scheme.onSecondaryContainer),
+      ),
+    );
+  }
+}
+
+/// Gambar suku cadang, atau ikon paket kalau `image_url` kosong/gagal dimuat.
+class PartThumbnail extends StatelessWidget {
+  const PartThumbnail({super.key, required this.imageUrl, this.size = 56});
+
+  final String imageUrl;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final placeholder = Icon(
+      Icons.inventory_2_outlined,
+      size: size * 0.5,
+      color: scheme.outline,
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: size,
+        height: size,
+        color: scheme.surfaceContainerHighest,
+        alignment: Alignment.center,
+        child: imageUrl.isEmpty
+            ? placeholder
+            : Image.network(
+                imageUrl,
+                width: size,
+                height: size,
+                fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) => placeholder,
+              ),
+      ),
+    );
+  }
+}
+
+/// Pesan di tengah layar, dipakai untuk state error dan kosong.
+class PartsMessage extends StatelessWidget {
+  const PartsMessage({
+    super.key,
+    required this.icon,
+    required this.message,
+    this.actionLabel,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String message;
+  final String? actionLabel;
+  final VoidCallback? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 48, color: scheme.outline),
+          const SizedBox(height: 12),
+          Text(message, textAlign: TextAlign.center),
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 16),
+            FilledButton.tonal(onPressed: onAction, child: Text(actionLabel!)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// [PartsMessage] yang tetap bisa ditarik untuk refresh di dalam
+/// [RefreshIndicator].
+class ScrollableMessage extends StatelessWidget {
+  const ScrollableMessage({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: Center(child: child),
+        ),
+      ),
+    );
+  }
+}
