@@ -132,7 +132,9 @@ class _JournalFormPageState extends State<JournalFormPage> {
       errors['device'] =
           'Isi panduan atau perangkat biar dampaknya bisa dihitung.';
     } else if (_selectedDeviceSlug != null && _selectedGuideSlug != null) {
-      final match = _guides.where((g) => g.slug == _selectedGuideSlug).firstOrNull;
+      final match = _guides
+          .where((g) => g.slug == _selectedGuideSlug)
+          .firstOrNull;
       if (match != null &&
           match.device != null &&
           match.device != _selectedDeviceSlug) {
@@ -171,7 +173,7 @@ class _JournalFormPageState extends State<JournalFormPage> {
   }
 
   Future<void> _pickGuide() async {
-    final chosen = await _showSearchPicker<GuideOption?>(
+    final chosen = await _showSearchPicker<GuideOption>(
       title: 'Cari panduan',
       emptyClearLabel: 'Tanpa panduan',
       items: _guides,
@@ -200,7 +202,7 @@ class _JournalFormPageState extends State<JournalFormPage> {
   }
 
   Future<void> _pickDevice() async {
-    final chosen = await _showSearchPicker<DeviceOption?>(
+    final chosen = await _showSearchPicker<DeviceOption>(
       title: 'Cari perangkat',
       emptyClearLabel: 'Pilih perangkat (kosongkan)',
       items: _devices,
@@ -244,7 +246,9 @@ class _JournalFormPageState extends State<JournalFormPage> {
               if (query.trim().isEmpty) {
                 return true;
               }
-              return labelOf(item).toLowerCase().contains(query.trim().toLowerCase());
+              return labelOf(item)
+                  .toLowerCase()
+                  .contains(query.trim().toLowerCase());
             }).toList();
 
             return DraggableScrollableSheet(
@@ -429,7 +433,10 @@ class _JournalFormPageState extends State<JournalFormPage> {
                 ],
                 if (_errors['status'] != null) _FieldError(_errors['status']!),
                 const SizedBox(height: 16),
-                const _FieldLabel(label: 'Panduan yang dipakai', requiredField: false),
+                const _FieldLabel(
+                  label: 'Panduan yang dipakai',
+                  requiredField: false,
+                ),
                 const SizedBox(height: 6),
                 _PickerTile(
                   text: _selectedGuideTitle ?? 'Tanpa panduan',
@@ -459,7 +466,10 @@ class _JournalFormPageState extends State<JournalFormPage> {
                 ),
                 if (_errors['device'] != null) _FieldError(_errors['device']!),
                 const SizedBox(height: 16),
-                const _FieldLabel(label: 'Tanggal perbaikan', requiredField: true),
+                const _FieldLabel(
+                  label: 'Tanggal perbaikan',
+                  requiredField: true,
+                ),
                 const SizedBox(height: 6),
                 _PickerTile(
                   text: formatShortDate(_repairedAt),
@@ -470,7 +480,10 @@ class _JournalFormPageState extends State<JournalFormPage> {
                 if (_errors['repaired_at'] != null)
                   _FieldError(_errors['repaired_at']!),
                 const SizedBox(height: 16),
-                const _FieldLabel(label: 'Biaya yang dikeluarkan', requiredField: true),
+                const _FieldLabel(
+                  label: 'Biaya yang dikeluarkan',
+                  requiredField: true,
+                ),
                 const SizedBox(height: 6),
                 TextField(
                   controller: _costController,
@@ -478,10 +491,12 @@ class _JournalFormPageState extends State<JournalFormPage> {
                   inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                   decoration: _inputDecoration(
                     prefixText: 'Rp ',
-                    helper: 'Total beli suku cadang dan alat. Isi 0 kalau gratis.',
+                    helper:
+                        'Total beli suku cadang dan alat. Isi 0 kalau gratis.',
                     error: _errors['cost_spent'],
                   ),
-                  onChanged: (_) => setState(() => _errors.remove('cost_spent')),
+                  onChanged: (_) =>
+                      setState(() => _errors.remove('cost_spent')),
                 ),
                 const SizedBox(height: 16),
                 const _FieldLabel(label: 'Catatan', requiredField: false),
@@ -491,8 +506,7 @@ class _JournalFormPageState extends State<JournalFormPage> {
                   maxLines: 4,
                   maxLength: _notesMax,
                   decoration: _inputDecoration(
-                    hint:
-                        'Apa yang berhasil, apa yang susah, tips buat diri sendiri nanti.',
+                    hint: 'Apa yang berhasil, apa yang susah, tips buat diri sendiri nanti.',
                     error: _errors['notes'],
                   ),
                   onChanged: (_) => setState(() => _errors.remove('notes')),
@@ -505,7 +519,9 @@ class _JournalFormPageState extends State<JournalFormPage> {
             children: [
               Expanded(
                 child: OutlinedButton(
-                  onPressed: _submitting ? null : () => Navigator.of(context).pop(),
+                  onPressed: _submitting
+                      ? null
+                      : () => Navigator.of(context).pop(),
                   child: const Text('Batal'),
                 ),
               ),
@@ -601,7 +617,11 @@ class _FieldError extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.error_outline, size: 16, color: JournalColors.danger),
+          const Icon(
+            Icons.error_outline,
+            size: 16,
+            color: JournalColors.danger,
+          ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -729,7 +749,9 @@ class _PickerTile extends StatelessWidget {
                 loading ? 'Memuat pilihan…' : text,
                 style: TextStyle(
                   fontSize: 15,
-                  color: isPlaceholder ? JournalColors.muted : JournalColors.ink,
+                  color: isPlaceholder
+                      ? JournalColors.muted
+                      : JournalColors.ink,
                 ),
               ),
             ),
