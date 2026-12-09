@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
+import 'package:sparein_mobile/core/auth/auth_state.dart';
 import 'package:sparein_mobile/core/config/api_config.dart';
 import 'package:sparein_mobile/modules/journal/journal_models.dart';
 
@@ -39,6 +40,10 @@ class JournalService {
     }
     if (_headersProvider != null) {
       headers.addAll(_headersProvider());
+    } else {
+      // tanpa provider khusus, pakai token dari menu akun biar sama kayak Parts
+      final token = AuthState.instance.token;
+      if (token != null) headers['Authorization'] = 'Token $token';
     }
     return headers;
   }

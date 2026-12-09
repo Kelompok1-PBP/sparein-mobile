@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:sparein_mobile/core/auth/auth_state.dart';
 import 'package:sparein_mobile/modules/journal/journal_models.dart';
 import 'package:sparein_mobile/modules/journal/journal_service.dart';
 
@@ -36,6 +37,28 @@ void main() {
     expect(member.isVisitor, isFalse);
     expect(member.totalLogs, 2);
     expect(member.summary!.costAvoided, 2500000);
+  });
+
+  test('token dari menu akun ikut terkirim kalau sudah masuk', () async {
+    final headers = <Map<String, String>>[];
+    final service = JournalService(
+      baseUrl: 'http://host',
+      client: MockClient((req) async {
+        headers.add(req.headers);
+        return http.Response(
+          '{"summary":null,"site":{"repairs":0,"waste_avoided_kg":0,"cost_avoided":0},"by_status":null}',
+          200,
+        );
+      }),
+    );
+    addTearDown(AuthState.instance.signOut);
+
+    await service.fetchSummary();
+    expect(headers.last.containsKey('Authorization'), isFalse);
+
+    AuthState.instance.signIn(token: 'abc', username: 'kevin');
+    await service.fetchSummary();
+    expect(headers.last['Authorization'], 'Token abc');
   });
 
   test('fetchLogs mengirim query status dan page dengan benar', () async {
