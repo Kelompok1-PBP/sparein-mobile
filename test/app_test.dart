@@ -6,11 +6,11 @@ void main() {
   testWidgets('bottom bar berpindah ke tiap halaman modul', (tester) async {
     await tester.pumpWidget(const SpareinApp());
     const titles = {
-      'Devices': 'Devices',
-      'Diagnostics': 'Diagnosa masalah',
+      'Perangkat': 'Devices',
+      'Diagnosa': 'Diagnosa masalah',
       'Panduan': 'Panduan Perbaikan',
-      'Parts': 'Parts',
-      'Journal': 'Jurnal Perbaikan',
+      'Suku Cadang': 'Parts',
+      'Jurnal': 'Jurnal Perbaikan',
     };
     for (final MapEntry(key: tab, value: title) in titles.entries) {
       await tester.tap(find.widgetWithText(NavigationDestination, tab));
