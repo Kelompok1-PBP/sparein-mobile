@@ -35,12 +35,19 @@ class _PartsPageState extends State<PartsPage> {
   void initState() {
     super.initState();
     _future = _load();
+    // login atau keluar dari tab lain juga harus mengubah harga yang tampil
+    _auth.addListener(_onAuthChanged);
   }
 
   @override
   void dispose() {
+    _auth.removeListener(_onAuthChanged);
     _search.dispose();
     super.dispose();
+  }
+
+  void _onAuthChanged() {
+    if (mounted) _reload();
   }
 
   Future<List<Part>> _load() =>
@@ -102,25 +109,23 @@ class _PartsPageState extends State<PartsPage> {
 
   AuthState get _auth => _service.auth;
 
-  /// Buka halaman masuk. `true` kalau berhasil, daftar dimuat ulang supaya
-  /// harga untuk member ikut tampil.
+  /// Buka halaman masuk. `true` kalau berhasil. Daftar dimuat ulang lewat
+  /// [_onAuthChanged] supaya harga untuk member ikut tampil.
   Future<bool> _login() async {
     final signedIn = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => SignInPage(service: _service.authService),
       ),
     );
-    if (!mounted || signedIn != true) return false;
-    _reload();
-    return true;
+    return mounted && signedIn == true;
   }
 
-  void _logout() {
-    _service.logout();
-    ScaffoldMessenger.of(context)
+  Future<void> _logout() async {
+    final messenger = ScaffoldMessenger.of(context);
+    await _service.authService.logout();
+    messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(const SnackBar(content: Text('Sudah keluar.')));
-    _reload();
   }
 
   Future<void> _openForm() async {
