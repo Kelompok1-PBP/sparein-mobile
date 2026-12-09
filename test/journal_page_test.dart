@@ -43,6 +43,10 @@ void main() {
   testWidgets(
     'member melihat tile pribadi, daftar catatan, detail, dan tandai berhasil',
     (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+
       var currentStatus = 'planned';
 
       final client = MockClient((req) async {
