@@ -69,13 +69,17 @@ class JournalStatusBadge extends StatelessWidget {
         children: [
           Icon(status.icon, size: 15, color: status.textColor),
           const SizedBox(width: 4),
-          Text(
-            status.label,
-            style: TextStyle(
-              fontSize: 13,
-              height: 18 / 13,
-              fontWeight: FontWeight.w600,
-              color: status.textColor,
+          Flexible(
+            child: Text(
+              status.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 13,
+                height: 18 / 13,
+                fontWeight: FontWeight.w600,
+                color: status.textColor,
+              ),
             ),
           ),
         ],
@@ -369,19 +373,26 @@ class JournalLogCard extends StatelessWidget {
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // badge pindah ke bawah judul kalau layarnya sempit
                   Expanded(
-                    child: Text(
-                      log.title,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        height: 24 / 16,
-                        fontWeight: FontWeight.w600,
-                        color: JournalColors.ink,
-                      ),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          log.title,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            height: 24 / 16,
+                            fontWeight: FontWeight.w600,
+                            color: JournalColors.ink,
+                          ),
+                        ),
+                        JournalStatusBadge(status: log.status),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  JournalStatusBadge(status: log.status),
                   PopupMenuButton<String>(
                     tooltip: 'Menu catatan',
                     icon: const Icon(
