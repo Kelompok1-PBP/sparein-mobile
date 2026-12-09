@@ -1,4 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/theme/app_colors.dart';
+import 'package:sparein_mobile/core/widgets/info_note.dart';
+import 'package:sparein_mobile/core/widgets/page_header.dart';
+import 'package:sparein_mobile/core/widgets/sparein_app_bar.dart';
 import 'package:sparein_mobile/core/auth/auth_state.dart';
 import 'package:sparein_mobile/modules/parts/models/part.dart';
 import 'package:sparein_mobile/modules/parts/part_detail_page.dart';
@@ -130,34 +134,41 @@ class _PartsPageState extends State<PartsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Parts'),
-        actions: [
-          ListenableBuilder(
-            listenable: _auth,
-            builder: (context, _) => _auth.isLoggedIn
-                ? IconButton(
-                    tooltip: 'Keluar (${_auth.username})',
-                    icon: const Icon(Icons.logout),
-                    onPressed: _logout,
-                  )
-                : IconButton(
-                    tooltip: 'Masuk',
-                    icon: const Icon(Icons.login),
-                    onPressed: _login,
-                  ),
-          ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openForm,
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah'),
-      ),
+      appBar: const SpareinAppBar(),
       body: Column(
         children: [
+          PageHeader(
+            title: 'Suku Cadang',
+            subtitle: 'Cek suku cadang yang cocok dan toko yang menjualnya.',
+            // tetap di sini karena login ulang perlu muat ulang harga
+            trailing: ListenableBuilder(
+              listenable: _auth,
+              builder: (context, _) => _auth.isLoggedIn
+                  ? IconButton(
+                      tooltip: 'Keluar (${_auth.username})',
+                      icon: const Icon(Icons.logout),
+                      onPressed: _logout,
+                    )
+                  : IconButton(
+                      tooltip: 'Masuk',
+                      icon: const Icon(Icons.login),
+                      onPressed: _login,
+                    ),
+            ),
+          ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                onPressed: _openForm,
+                icon: const Icon(Icons.add),
+                label: const Text('Tambah'),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
             child: ValueListenableBuilder<TextEditingValue>(
               valueListenable: _search,
               builder: (context, value, child) => TextField(
@@ -174,8 +185,6 @@ class _PartsPageState extends State<PartsPage> {
                           icon: const Icon(Icons.close),
                           onPressed: _clearSearch,
                         ),
-                  border: const OutlineInputBorder(),
-                  isDense: true,
                 ),
               ),
             ),
@@ -252,10 +261,21 @@ class _PartsPageState extends State<PartsPage> {
           itemBuilder: (context, i) {
             if (i == 0) {
               return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  '${parts.length} suku cadang',
-                  style: Theme.of(context).textTheme.bodySmall,
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const InfoNote(
+                      'Sparein tidak berjualan. Kami hanya menunjukkan toko '
+                      'yang menjual.',
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Ada ${parts.length} suku cadang',
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: AppColors.muted),
+                    ),
+                  ],
                 ),
               );
             }
@@ -284,38 +304,40 @@ class _PartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
+    final fits = part.compatibilities.length;
     return Card(
       clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 12),
       child: InkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PartThumbnail(imageUrl: part.imageUrl),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CategoryBadge(part.categoryLabel),
-                    const SizedBox(height: 4),
-                    Text(part.name, style: theme.textTheme.titleMedium),
-                    if (part.partNumber.isNotEmpty)
-                      Text(part.partNumber, style: theme.textTheme.bodySmall),
-                    const SizedBox(height: 4),
-                    Text(
-                      _priceSummary(part),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ],
+              PartThumbnail(imageUrl: part.imageUrl, height: 160),
+              const SizedBox(height: 12),
+              Text(part.name, style: text.titleMedium),
+              if (part.partNumber.isNotEmpty)
+                Text(
+                  part.partNumber,
+                  style: text.bodyMedium?.copyWith(color: AppColors.muted),
                 ),
+              const SizedBox(height: 6),
+              CategoryBadge(part.categoryLabel),
+              if (fits > 0) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Cocok untuk $fits perangkat',
+                  style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Text(
+                _priceSummary(part),
+                style: text.titleMedium?.copyWith(fontSize: 15),
               ),
-              const Icon(Icons.chevron_right),
             ],
           ),
         ),

@@ -9,7 +9,7 @@ void main() {
       'Perangkat': 'Devices',
       'Diagnosa': 'Diagnosa masalah',
       'Panduan': 'Panduan Perbaikan',
-      'Suku Cadang': 'Parts',
+      'Suku Cadang': 'Cek suku cadang yang cocok dan toko yang menjualnya.',
       'Jurnal': 'Jurnal Perbaikan',
     };
     for (final MapEntry(key: tab, value: title) in titles.entries) {

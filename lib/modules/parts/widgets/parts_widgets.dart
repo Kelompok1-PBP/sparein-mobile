@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/theme/app_colors.dart';
 
 /// `185000` -> `Rp185.000`.
 String formatRupiah(int value) {
@@ -44,33 +45,41 @@ class CategoryBadge extends StatelessWidget {
 }
 
 /// Gambar suku cadang, atau ikon paket kalau `image_url` kosong/gagal dimuat.
+/// Kalau [height] diisi, kotaknya selebar kartu (tampilan daftar di Figma).
 class PartThumbnail extends StatelessWidget {
-  const PartThumbnail({super.key, required this.imageUrl, this.size = 56});
+  const PartThumbnail({
+    super.key,
+    required this.imageUrl,
+    this.size = 56,
+    this.height,
+  });
 
   final String imageUrl;
   final double size;
+  final double? height;
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final width = height == null ? size : double.infinity;
+    final boxHeight = height ?? size;
     final placeholder = Icon(
       Icons.inventory_2_outlined,
-      size: size * 0.5,
-      color: scheme.outline,
+      size: height == null ? size * 0.5 : 40,
+      color: AppColors.blue300,
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(8),
       child: Container(
-        width: size,
-        height: size,
-        color: scheme.surfaceContainerHighest,
+        width: width,
+        height: boxHeight,
+        color: AppColors.blue50,
         alignment: Alignment.center,
         child: imageUrl.isEmpty
             ? placeholder
             : Image.network(
                 imageUrl,
-                width: size,
-                height: size,
+                width: width,
+                height: boxHeight,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => placeholder,
               ),
