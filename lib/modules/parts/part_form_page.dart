@@ -281,6 +281,7 @@ class _PartFormPageState extends State<PartFormPage> {
                   _gap,
                   const FieldLabel('Kategori', required: true),
                   DropdownButtonFormField<String>(
+                    isExpanded: true,
                     key: const ValueKey('part-category'),
                     initialValue: _category,
                     hint: const Text('Pilih kategori'),

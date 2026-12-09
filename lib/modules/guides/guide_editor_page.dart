@@ -179,6 +179,7 @@ class _GuideEditorPageState extends State<GuideEditorPage> {
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<GuideDifficulty>(
+                      isExpanded: true,
                       initialValue: _difficulty,
                       decoration: const InputDecoration(
                         labelText: 'Tingkat kesulitan',
@@ -248,6 +249,7 @@ class _GuideEditorPageState extends State<GuideEditorPage> {
                           title: 'Peringatan ${index + 1}',
                           children: [
                             DropdownButtonFormField<String>(
+                              isExpanded: true,
                               initialValue: warning.level,
                               decoration: const InputDecoration(
                                 labelText: 'Tingkat peringatan',
