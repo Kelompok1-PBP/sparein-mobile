@@ -348,76 +348,85 @@ class _GuidesPageState extends State<GuidesPage> {
       data: theme,
       child: Scaffold(
         appBar: const SpareinAppBar(),
-        body: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PageHeader(
-              title: 'Panduan Perbaikan',
-              subtitle:
-                  'Langkah demi langkah untuk memperbaiki barangmu sendiri.',
-              trailing: PopupMenuButton<String>(
-                tooltip: 'Menu panduan',
-                onSelected: (value) {
-                  if (value == 'saved') _openSaved();
-                  if (value == 'import') {
-                    _openSite(_session.link('/guides/import/'));
+        body: _guides == null
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [_header()],
+              )
+            : FutureBuilder<List<RepairGuide>>(
+                future: _guides,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return _withHeader(
+                      _GuideStatus(
+                        icon: Icons.cloud_off_outlined,
+                        title: 'Panduan gagal dimuat',
+                        message: 'Periksa koneksi, lalu coba lagi.',
+                        action: FilledButton.tonal(
+                          onPressed: _reload,
+                          child: const Text('Coba lagi'),
+                        ),
+                      ),
+                    );
                   }
-                  if (value == 'signin') _ensureSignedIn();
-                  if (value == 'signout') _signOutEverywhere();
+                  if (!snapshot.hasData) {
+                    return _withHeader(
+                      const Center(
+                        child: CircularProgressIndicator(
+                          semanticsLabel: 'Memuat panduan',
+                        ),
+                      ),
+                    );
+                  }
+                  return _buildCatalog(context, snapshot.requireData);
                 },
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: 'saved',
-                    child: Text('Panduan tersimpan'),
-                  ),
-                  const PopupMenuItem(
-                    value: 'import',
-                    child: Text('Impor dari iFixit'),
-                  ),
-                  if (_session.signedIn)
-                    const PopupMenuItem(
-                      value: 'signout',
-                      child: Text('Keluar dari akun'),
-                    )
-                  else
-                    const PopupMenuItem(
-                      value: 'signin',
-                      child: Text('Masuk ke Sparein'),
-                    ),
-                ],
               ),
-            ),
-            Expanded(
-              child: _guides == null
-                  ? const SizedBox.shrink()
-                  : FutureBuilder<List<RepairGuide>>(
-                      future: _guides,
-                      builder: (context, snapshot) {
-                        if (snapshot.hasError) {
-                          return _GuideStatus(
-                            icon: Icons.cloud_off_outlined,
-                            title: 'Panduan gagal dimuat',
-                            message: 'Periksa koneksi, lalu coba lagi.',
-                            action: FilledButton.tonal(
-                              onPressed: _reload,
-                              child: const Text('Coba lagi'),
-                            ),
-                          );
-                        }
-                        if (!snapshot.hasData) {
-                          return const Center(
-                            child: CircularProgressIndicator(
-                              semanticsLabel: 'Memuat panduan',
-                            ),
-                          );
-                        }
-                        return _buildCatalog(context, snapshot.requireData);
-                      },
-                    ),
-            ),
-          ],
-        ),
       ),
+    );
+  }
+
+  Widget _header() {
+    return PageHeader(
+      title: 'Panduan Perbaikan',
+      subtitle: 'Langkah demi langkah untuk memperbaiki barangmu sendiri.',
+      trailing: PopupMenuButton<String>(
+        tooltip: 'Menu panduan',
+        onSelected: (value) {
+          if (value == 'saved') _openSaved();
+          if (value == 'import') {
+            _openSite(_session.link('/guides/import/'));
+          }
+          if (value == 'signin') _ensureSignedIn();
+          if (value == 'signout') _signOutEverywhere();
+        },
+        itemBuilder: (_) => [
+          const PopupMenuItem(value: 'saved', child: Text('Panduan tersimpan')),
+          const PopupMenuItem(
+            value: 'import',
+            child: Text('Impor dari iFixit'),
+          ),
+          if (_session.signedIn)
+            const PopupMenuItem(
+              value: 'signout',
+              child: Text('Keluar dari akun'),
+            )
+          else
+            const PopupMenuItem(
+              value: 'signin',
+              child: Text('Masuk ke Sparein'),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _withHeader(Widget child) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _header(),
+        Expanded(child: child),
+      ],
     );
   }
 
@@ -445,6 +454,8 @@ class _GuidesPageState extends State<GuidesPage> {
             physics: const AlwaysScrollableScrollPhysics(),
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
             slivers: [
+              // judul ikut tergulir bareng daftar, sama seperti tab lain
+              SliverToBoxAdapter(child: _header()),
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
                 sliver: SliverToBoxAdapter(
