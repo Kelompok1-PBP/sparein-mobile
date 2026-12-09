@@ -10,6 +10,7 @@ class DeviceOption {
     required this.name,
     this.brand = '',
     this.categoryName = '',
+    this.imageUrl = '',
   });
 
   factory DeviceOption.fromJson(Map<String, dynamic> json) =>
@@ -21,4 +22,6 @@ class DeviceOption {
   final String brand;
   @JsonKey(defaultValue: '')
   final String categoryName;
+  @JsonKey(defaultValue: '')
+  final String imageUrl;
 }

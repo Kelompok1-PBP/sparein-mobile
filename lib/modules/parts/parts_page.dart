@@ -1,4 +1,8 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/theme/app_colors.dart';
+import 'package:sparein_mobile/core/widgets/info_note.dart';
+import 'package:sparein_mobile/core/widgets/page_header.dart';
+import 'package:sparein_mobile/core/widgets/sparein_app_bar.dart';
 import 'package:sparein_mobile/core/auth/auth_state.dart';
 import 'package:sparein_mobile/modules/parts/models/part.dart';
 import 'package:sparein_mobile/modules/parts/part_detail_page.dart';
@@ -130,10 +134,27 @@ class _PartsPageState extends State<PartsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Parts'),
-        actions: [
-          ListenableBuilder(
+      appBar: const SpareinAppBar(),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: FutureBuilder<List<Part>>(
+          future: _future,
+          builder: _buildResults,
+        ),
+      ),
+    );
+  }
+
+  /// Judul, tombol, cari, dan chip ikut digulir bareng daftar, kayak di Figma.
+  Widget _buildTop() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageHeader(
+          title: 'Suku Cadang',
+          subtitle: 'Cek suku cadang yang cocok dan toko yang menjualnya.',
+          // tetap di sini karena login ulang perlu muat ulang harga
+          trailing: ListenableBuilder(
             listenable: _auth,
             builder: (context, _) => _auth.isLoggedIn
                 ? IconButton(
@@ -147,68 +168,59 @@ class _PartsPageState extends State<PartsPage> {
                     onPressed: _login,
                   ),
           ),
-        ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openForm,
-        icon: const Icon(Icons.add),
-        label: const Text('Tambah'),
-      ),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _search,
-              builder: (context, value, child) => TextField(
-                controller: _search,
-                textInputAction: TextInputAction.search,
-                onSubmitted: _submitSearch,
-                decoration: InputDecoration(
-                  hintText: 'Cari nama atau nomor part',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: value.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Hapus pencarian',
-                          icon: const Icon(Icons.close),
-                          onPressed: _clearSearch,
-                        ),
-                  border: const OutlineInputBorder(),
-                  isDense: true,
-                ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _openForm,
+              icon: const Icon(Icons.add),
+              label: const Text('Tambah'),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _search,
+            builder: (context, value, child) => TextField(
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              onSubmitted: _submitSearch,
+              decoration: InputDecoration(
+                hintText: 'Cari nama atau nomor part',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: value.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Hapus pencarian',
+                        icon: const Icon(Icons.close),
+                        onPressed: _clearSearch,
+                      ),
               ),
             ),
           ),
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                for (final entry in partCategories.entries)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text(entry.value),
-                      selected: _category == entry.key,
-                      onSelected: (_) => _toggleCategory(entry.key),
-                    ),
+        ),
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              for (final entry in partCategories.entries)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    label: Text(entry.value),
+                    selected: _category == entry.key,
+                    onSelected: (_) => _toggleCategory(entry.key),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _refresh,
-              child: FutureBuilder<List<Part>>(
-                future: _future,
-                builder: _buildResults,
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -218,49 +230,87 @@ class _PartsPageState extends State<PartsPage> {
   ) {
     final loading = snapshot.connectionState != ConnectionState.done;
     if (loading && !snapshot.hasData) {
-      return const Center(child: CircularProgressIndicator());
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _buildTop(),
+          const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ],
+      );
     }
     if (snapshot.hasError) {
-      return ScrollableMessage(
-        child: PartsMessage(
-          icon: Icons.cloud_off_outlined,
-          message: 'Gagal memuat suku cadang.\nPeriksa koneksi lalu coba lagi.',
-          actionLabel: 'Coba lagi',
-          onAction: _reload,
-        ),
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _buildTop(),
+          PartsMessage(
+            icon: Icons.cloud_off_outlined,
+            message:
+                'Gagal memuat suku cadang.\nPeriksa koneksi lalu coba lagi.',
+            actionLabel: 'Coba lagi',
+            onAction: _reload,
+          ),
+        ],
       );
     }
     final parts = snapshot.data ?? const <Part>[];
     if (parts.isEmpty) {
-      return ScrollableMessage(
-        child: PartsMessage(
-          icon: Icons.inbox_outlined,
-          message: _filtered
-              ? 'Belum ada suku cadang yang cocok.'
-              : 'Belum ada suku cadang terdaftar.',
-          actionLabel: _filtered ? 'Reset filter' : null,
-          onAction: _filtered ? _resetFilters : null,
-        ),
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _buildTop(),
+          PartsMessage(
+            icon: Icons.inbox_outlined,
+            message: _filtered
+                ? 'Belum ada suku cadang yang cocok.'
+                : 'Belum ada suku cadang terdaftar.',
+            actionLabel: _filtered ? 'Reset filter' : null,
+            onAction: _filtered ? _resetFilters : null,
+          ),
+        ],
       );
     }
     return Stack(
       children: [
         ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          padding: const EdgeInsets.only(bottom: 16),
           itemCount: parts.length + 1,
           itemBuilder: (context, i) {
             if (i == 0) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Text(
-                  '${parts.length} suku cadang',
-                  style: Theme.of(context).textTheme.bodySmall,
-                ),
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildTop(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const InfoNote(
+                          'Sparein tidak berjualan. Kami hanya menunjukkan toko '
+                          'yang menjual.',
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Ada ${parts.length} suku cadang',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColors.muted),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               );
             }
             final part = parts[i - 1];
-            return _PartCard(part: part, onTap: () => _openDetail(part));
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _PartCard(part: part, onTap: () => _openDetail(part)),
+            );
           },
         ),
         if (loading) const LinearProgressIndicator(minHeight: 2),
@@ -284,38 +334,40 @@ class _PartCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
+    final fits = part.compatibilities.length;
     return Card(
       clipBehavior: Clip.antiAlias,
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 12),
       child: InkWell(
         onTap: onTap,
         child: Padding(
           padding: const EdgeInsets.all(12),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PartThumbnail(imageUrl: part.imageUrl),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    CategoryBadge(part.categoryLabel),
-                    const SizedBox(height: 4),
-                    Text(part.name, style: theme.textTheme.titleMedium),
-                    if (part.partNumber.isNotEmpty)
-                      Text(part.partNumber, style: theme.textTheme.bodySmall),
-                    const SizedBox(height: 4),
-                    Text(
-                      _priceSummary(part),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ],
+              PartThumbnail(imageUrl: part.imageUrl, height: 160),
+              const SizedBox(height: 12),
+              Text(part.name, style: text.titleMedium),
+              if (part.partNumber.isNotEmpty)
+                Text(
+                  part.partNumber,
+                  style: text.bodyMedium?.copyWith(color: AppColors.muted),
                 ),
+              const SizedBox(height: 6),
+              CategoryBadge(part.categoryLabel),
+              if (fits > 0) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Cocok untuk $fits perangkat',
+                  style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                ),
+              ],
+              const SizedBox(height: 6),
+              Text(
+                _priceSummary(part),
+                style: text.titleMedium?.copyWith(fontSize: 15),
               ),
-              const Icon(Icons.chevron_right),
             ],
           ),
         ),

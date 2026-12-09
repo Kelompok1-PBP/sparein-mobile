@@ -1,55 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:sparein_mobile/modules/guides/repair_guide.dart';
 
-ThemeData guideTheme(BuildContext context) {
-  final theme = Theme.of(context);
-  final dark = theme.brightness == Brightness.dark;
-  final colors =
-      ColorScheme.fromSeed(
-        seedColor: const Color(0xFF1581EE),
-        brightness: theme.brightness,
-      ).copyWith(
-        primary: dark ? const Color(0xFF9CCBFF) : const Color(0xFF0A66C9),
-        onPrimary: dark ? const Color(0xFF0A2447) : Colors.white,
-        primaryContainer: dark
-            ? const Color(0xFF10386A)
-            : const Color(0xFFEFF7FE),
-        onPrimaryContainer: dark
-            ? const Color(0xFFD7EBFD)
-            : const Color(0xFF0A4FA0),
-        surfaceContainerLow: dark
-            ? const Color(0xFF151A24)
-            : const Color(0xFFF7F9FC),
-        surface: dark ? const Color(0xFF171D28) : Colors.white,
-        outlineVariant: dark
-            ? const Color(0xFF36465C)
-            : const Color(0xFFD7E5F6),
-      );
-  final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(8));
-  final inputBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(8),
-    borderSide: BorderSide(color: colors.outlineVariant),
-  );
-  return theme.copyWith(
-    colorScheme: colors,
-    scaffoldBackgroundColor: colors.surfaceContainerLow,
-    filledButtonTheme: FilledButtonThemeData(
-      style: FilledButton.styleFrom(shape: shape),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: OutlinedButton.styleFrom(
-        shape: shape,
-        side: BorderSide(color: colors.outlineVariant),
-      ),
-    ),
-    inputDecorationTheme: InputDecorationThemeData(
-      filled: true,
-      fillColor: colors.surface,
-      border: inputBorder,
-      enabledBorder: inputBorder,
-    ),
-  );
-}
+// Warna panduan sekarang ikut tema global (lib/core/theme), biar sama
+// dengan modul lain dan Figma.
+ThemeData guideTheme(BuildContext context) => Theme.of(context);
 
 class GuideSection extends StatelessWidget {
   const GuideSection({super.key, required this.title, required this.children});

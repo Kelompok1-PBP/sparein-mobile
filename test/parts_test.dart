@@ -265,10 +265,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('2 suku cadang'), findsOneWidget);
+    expect(find.text('Ada 2 suku cadang'), findsOneWidget);
     expect(find.text('Mulai Rp185.000 · 2 toko'), findsOneWidget);
+    // kartu sekarang lebih tinggi (gambar besar), jadi kartu kedua perlu digulir
+    final list = find.byWidgetPredicate(
+      (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+    );
+    await tester.scrollUntilVisible(
+      find.text('Harga belum tersedia'),
+      200,
+      scrollable: list.last,
+    );
     expect(find.text('Harga belum tersedia'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Baterai iPhone 11'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Baterai iPhone 11'));
     await tester.pumpAndSettle();
 
@@ -283,7 +294,8 @@ void main() {
 
     await tester.pageBack();
     await tester.pumpAndSettle();
-    expect(find.text('2 suku cadang'), findsOneWidget);
+    // balik ke daftar di posisi gulir yang sama
+    expect(find.text('Baterai iPhone 11'), findsOneWidget);
   });
 
   testWidgets('pencarian dan chip kategori dikirim sebagai query', (
@@ -329,7 +341,7 @@ void main() {
     await tester.tap(find.text('Coba lagi'));
     await tester.pumpAndSettle();
 
-    expect(find.text('2 suku cadang'), findsOneWidget);
+    expect(find.text('Ada 2 suku cadang'), findsOneWidget);
     expect(calls, hasLength(2));
   });
 
