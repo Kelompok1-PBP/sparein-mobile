@@ -135,89 +135,92 @@ class _PartsPageState extends State<PartsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: const SpareinAppBar(),
-      body: Column(
-        children: [
-          PageHeader(
-            title: 'Suku Cadang',
-            subtitle: 'Cek suku cadang yang cocok dan toko yang menjualnya.',
-            // tetap di sini karena login ulang perlu muat ulang harga
-            trailing: ListenableBuilder(
-              listenable: _auth,
-              builder: (context, _) => _auth.isLoggedIn
-                  ? IconButton(
-                      tooltip: 'Keluar (${_auth.username})',
-                      icon: const Icon(Icons.logout),
-                      onPressed: _logout,
-                    )
-                  : IconButton(
-                      tooltip: 'Masuk',
-                      icon: const Icon(Icons.login),
-                      onPressed: _login,
-                    ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: _openForm,
-                icon: const Icon(Icons.add),
-                label: const Text('Tambah'),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-            child: ValueListenableBuilder<TextEditingValue>(
-              valueListenable: _search,
-              builder: (context, value, child) => TextField(
-                controller: _search,
-                textInputAction: TextInputAction.search,
-                onSubmitted: _submitSearch,
-                decoration: InputDecoration(
-                  hintText: 'Cari nama atau nomor part',
-                  prefixIcon: const Icon(Icons.search),
-                  suffixIcon: value.text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: 'Hapus pencarian',
-                          icon: const Icon(Icons.close),
-                          onPressed: _clearSearch,
-                        ),
-                ),
-              ),
-            ),
-          ),
-          SizedBox(
-            height: 48,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              children: [
-                for (final entry in partCategories.entries)
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: FilterChip(
-                      label: Text(entry.value),
-                      selected: _category == entry.key,
-                      onSelected: (_) => _toggleCategory(entry.key),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _refresh,
-              child: FutureBuilder<List<Part>>(
-                future: _future,
-                builder: _buildResults,
-              ),
-            ),
-          ),
-        ],
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: FutureBuilder<List<Part>>(
+          future: _future,
+          builder: _buildResults,
+        ),
       ),
+    );
+  }
+
+  /// Judul, tombol, cari, dan chip ikut digulir bareng daftar, kayak di Figma.
+  Widget _buildTop() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PageHeader(
+          title: 'Suku Cadang',
+          subtitle: 'Cek suku cadang yang cocok dan toko yang menjualnya.',
+          // tetap di sini karena login ulang perlu muat ulang harga
+          trailing: ListenableBuilder(
+            listenable: _auth,
+            builder: (context, _) => _auth.isLoggedIn
+                ? IconButton(
+                    tooltip: 'Keluar (${_auth.username})',
+                    icon: const Icon(Icons.logout),
+                    onPressed: _logout,
+                  )
+                : IconButton(
+                    tooltip: 'Masuk',
+                    icon: const Icon(Icons.login),
+                    onPressed: _login,
+                  ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+          child: SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: _openForm,
+              icon: const Icon(Icons.add),
+              label: const Text('Tambah'),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _search,
+            builder: (context, value, child) => TextField(
+              controller: _search,
+              textInputAction: TextInputAction.search,
+              onSubmitted: _submitSearch,
+              decoration: InputDecoration(
+                hintText: 'Cari nama atau nomor part',
+                prefixIcon: const Icon(Icons.search),
+                suffixIcon: value.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: 'Hapus pencarian',
+                        icon: const Icon(Icons.close),
+                        onPressed: _clearSearch,
+                      ),
+              ),
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 48,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              for (final entry in partCategories.entries)
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    label: Text(entry.value),
+                    selected: _category == entry.key,
+                    onSelected: (_) => _toggleCategory(entry.key),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -227,60 +230,87 @@ class _PartsPageState extends State<PartsPage> {
   ) {
     final loading = snapshot.connectionState != ConnectionState.done;
     if (loading && !snapshot.hasData) {
-      return const Center(child: CircularProgressIndicator());
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _buildTop(),
+          const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ],
+      );
     }
     if (snapshot.hasError) {
-      return ScrollableMessage(
-        child: PartsMessage(
-          icon: Icons.cloud_off_outlined,
-          message: 'Gagal memuat suku cadang.\nPeriksa koneksi lalu coba lagi.',
-          actionLabel: 'Coba lagi',
-          onAction: _reload,
-        ),
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _buildTop(),
+          PartsMessage(
+            icon: Icons.cloud_off_outlined,
+            message:
+                'Gagal memuat suku cadang.\nPeriksa koneksi lalu coba lagi.',
+            actionLabel: 'Coba lagi',
+            onAction: _reload,
+          ),
+        ],
       );
     }
     final parts = snapshot.data ?? const <Part>[];
     if (parts.isEmpty) {
-      return ScrollableMessage(
-        child: PartsMessage(
-          icon: Icons.inbox_outlined,
-          message: _filtered
-              ? 'Belum ada suku cadang yang cocok.'
-              : 'Belum ada suku cadang terdaftar.',
-          actionLabel: _filtered ? 'Reset filter' : null,
-          onAction: _filtered ? _resetFilters : null,
-        ),
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _buildTop(),
+          PartsMessage(
+            icon: Icons.inbox_outlined,
+            message: _filtered
+                ? 'Belum ada suku cadang yang cocok.'
+                : 'Belum ada suku cadang terdaftar.',
+            actionLabel: _filtered ? 'Reset filter' : null,
+            onAction: _filtered ? _resetFilters : null,
+          ),
+        ],
       );
     }
     return Stack(
       children: [
         ListView.builder(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          padding: const EdgeInsets.only(bottom: 16),
           itemCount: parts.length + 1,
           itemBuilder: (context, i) {
             if (i == 0) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const InfoNote(
-                      'Sparein tidak berjualan. Kami hanya menunjukkan toko '
-                      'yang menjual.',
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildTop(),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const InfoNote(
+                          'Sparein tidak berjualan. Kami hanya menunjukkan toko '
+                          'yang menjual.',
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Ada ${parts.length} suku cadang',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: AppColors.muted),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    Text(
-                      'Ada ${parts.length} suku cadang',
-                      style: Theme.of(context).textTheme.bodyMedium
-                          ?.copyWith(color: AppColors.muted),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               );
             }
             final part = parts[i - 1];
-            return _PartCard(part: part, onTap: () => _openDetail(part));
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: _PartCard(part: part, onTap: () => _openDetail(part)),
+            );
           },
         ),
         if (loading) const LinearProgressIndicator(minHeight: 2),
