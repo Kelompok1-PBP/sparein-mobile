@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:sparein_mobile/core/auth/auth_state.dart';
+import 'package:sparein_mobile/core/auth/register_page.dart';
+import 'package:sparein_mobile/core/auth/sign_in_page.dart';
 import 'package:sparein_mobile/core/widgets/page_header.dart';
 import 'package:sparein_mobile/core/widgets/sparein_app_bar.dart';
 import 'package:sparein_mobile/modules/journal/journal_detail_page.dart';
@@ -312,10 +314,10 @@ class _JournalPageState extends State<JournalPage> {
                       border: Border.all(color: JournalColors.blue200),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Column(
+                    child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'Catat perbaikanmu sendiri',
                           style: TextStyle(
                             fontSize: 16,
@@ -323,8 +325,8 @@ class _JournalPageState extends State<JournalPage> {
                             color: JournalColors.ink,
                           ),
                         ),
-                        SizedBox(height: 6),
-                        Text(
+                        const SizedBox(height: 6),
+                        const Text(
                           'Masuk untuk menyimpan riwayat perbaikan dan melihat berapa '
                           'limbah elektronik yang kamu hindari.',
                           style: TextStyle(
@@ -332,6 +334,21 @@ class _JournalPageState extends State<JournalPage> {
                             height: 20 / 14,
                             color: JournalColors.muted,
                           ),
+                        ),
+                        const SizedBox(height: 12),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            FilledButton(
+                              onPressed: () => _openAuth(register: false),
+                              child: const Text('Masuk'),
+                            ),
+                            OutlinedButton(
+                              onPressed: () => _openAuth(register: true),
+                              child: const Text('Daftar'),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -462,6 +479,16 @@ class _JournalPageState extends State<JournalPage> {
   }
 
   static const _defaultSubtitle = 'Catatan perbaikan dan dampaknya.';
+
+  /// Halaman masuk atau daftar bersama. Setelah berhasil, [AuthState] memicu
+  /// muat ulang lewat [_onAuthChanged].
+  Future<void> _openAuth({required bool register}) async {
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => register ? const RegisterPage() : const SignInPage(),
+      ),
+    );
+  }
 
   /// Judul halaman ikut template Figma, tombol muat ulang di sebelahnya.
   Widget _header(String subtitle) {
