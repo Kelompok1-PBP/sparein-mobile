@@ -8,7 +8,7 @@
 <p align="center"><em>Repair first, discard last.</em></p>
 
 <p align="center">
-  <a href="../../actions/workflows/ci.yml"><img alt="CI" src="../../actions/workflows/ci.yml/badge.svg?branch=staging"></a>
+  <a href="../../actions/workflows/main.yaml"><img alt="CI" src="../../actions/workflows/main.yaml/badge.svg?branch=staging"></a>
   <a href="../../actions/workflows/release-apk.yml"><img alt="Release APK" src="../../actions/workflows/release-apk.yml/badge.svg"></a>
   <img alt="Flutter" src="https://img.shields.io/badge/Flutter-3.47-02569B">
   <img alt="Dart" src="https://img.shields.io/badge/Dart-3.13-0175C2">
@@ -16,7 +16,7 @@
 
 ---
 
-Aplikasi mobile Flutter untuk **Sparein** — panduan perbaikan barang dan direktori suku cadang untuk menekan limbah elektronik. Proyek Akhir Semester PBP Gasal 2026/2027, **Kelompok 1**.
+Aplikasi mobile Flutter untuk **Sparein**, panduan perbaikan barang dan direktori suku cadang untuk menekan limbah elektronik. Proyek Akhir Semester PBP Gasal 2026/2027, **Kelompok 1**.
 
 > Status: kerangka awal (Checkpoint 1). Bagian bertanda `TODO` wajib dilengkapi sebelum tenggat.
 
@@ -26,7 +26,7 @@ Aplikasi mobile Flutter untuk **Sparein** — panduan perbaikan barang dan direk
 | ---- | --- | ------ | ----- |
 | Muhammad Sultan Zidan | 2506534876 | [@zidanristek](https://github.com/zidanristek) | M1 Devices |
 | Kevin Fauzan Arjuna | 2506612266 | [@Kiara996](https://github.com/Kiara996) | M2 Diagnostics |
-| Hanna Zerlina Razaq Putri Wicaksono | 2506594692 | [@hannazerlina](https://github.com/hannazerlina) | M3 Guides |
+| Hanna Zerlina Razaq Putri Wicaksono | 2506594692 | [@hannazerlina](https://github.com/hannazerlina) | M3 Panduan Perbaikan |
 | Muhamad Ayrazhan | 2506586236 | [@muhamadayrazhan](https://github.com/muhamadayrazhan) | M4 Parts |
 | Marsya Rizka Aulia | 2506537606 | [@msystemctrl](https://github.com/msystemctrl) | M5 Journal |
 
@@ -40,7 +40,7 @@ Aplikasi mobile Flutter untuk **Sparein** — panduan perbaikan barang dan direk
 | ----- | ------ | ---------------- | ------------------------------ |
 | M1 Devices | Katalog perangkat | Muhammad Sultan Zidan | `/api/v1/devices/` |
 | M2 Diagnostics | Diagnosa gejala kerusakan | Kevin Fauzan Arjuna | `/api/v1/symptoms/`, `/api/v1/diagnose/` |
-| M3 Guides | Panduan perbaikan | Hanna Zerlina Razaq Putri Wicaksono | `/api/v1/guides/` |
+| [M3 Panduan Perbaikan](lib/modules/guides/README.md) | Katalog, detail, penulisan panduan, dan panduan tersimpan | Hanna Zerlina Razaq Putri Wicaksono | `/api/guides/`, `/guides/create/` |
 | M4 Parts | Direktori suku cadang | Muhamad Ayrazhan | `/api/v1/parts/` |
 | M5 Journal | Jurnal perbaikan dan dampak | Marsya Rizka Aulia | `/api/v1/journal/`, `/api/v1/journal/summary/` |
 
@@ -76,10 +76,12 @@ TODO: jelaskan alur autentikasi dan contoh request/response.
 
 ## Menjalankan Secara Lokal
 
-Prasyarat: Flutter 3.47.9 (stable), Android SDK/emulator. Versi dikunci di CI, samakan dengan `flutter --version`.
+Prasyarat: Flutter channel stable, Android SDK/emulator.
 
 ```bash
 flutter pub get
+# generate *.g.dart (jalankan lagi tiap model berubah):
+dart run build_runner build --delete-conflicting-outputs
 # Emulator Android -> Django di localhost komputer:
 flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 ```
