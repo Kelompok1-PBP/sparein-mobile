@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/widgets/page_header.dart';
+import 'package:sparein_mobile/core/widgets/sparein_app_bar.dart';
 import 'package:sparein_mobile/core/config/api_config.dart';
 import 'package:sparein_mobile/core/network/api_client.dart';
 import 'package:sparein_mobile/modules/guides/guide_bookmarks.dart';
@@ -258,68 +260,76 @@ class _GuidesPageState extends State<GuidesPage> {
     return Theme(
       data: theme,
       child: Scaffold(
-        appBar: AppBar(
-          title: const Text('Panduan Perbaikan'),
-          actions: [
-            PopupMenuButton<String>(
-              tooltip: 'Menu panduan',
-              onSelected: (value) {
-                if (value == 'saved') _openSaved();
-                if (value == 'import') {
-                  _openSite(_session.link('/guides/import/'));
-                }
-                if (value == 'signin') _ensureSignedIn();
-                if (value == 'signout') _signOut();
-              },
-              itemBuilder: (_) => [
-                const PopupMenuItem(
-                  value: 'saved',
-                  child: Text('Panduan tersimpan'),
-                ),
-                const PopupMenuItem(
-                  value: 'import',
-                  child: Text('Impor dari iFixit'),
-                ),
-                if (_session.signedIn)
+        appBar: const SpareinAppBar(),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PageHeader(
+              title: 'Panduan Perbaikan',
+              subtitle:
+                  'Langkah demi langkah untuk memperbaiki barangmu sendiri.',
+              trailing: PopupMenuButton<String>(
+                tooltip: 'Menu panduan',
+                onSelected: (value) {
+                  if (value == 'saved') _openSaved();
+                  if (value == 'import') {
+                    _openSite(_session.link('/guides/import/'));
+                  }
+                  if (value == 'signin') _ensureSignedIn();
+                  if (value == 'signout') _signOut();
+                },
+                itemBuilder: (_) => [
                   const PopupMenuItem(
-                    value: 'signout',
-                    child: Text('Keluar dari akun'),
-                  )
-                else
-                  const PopupMenuItem(
-                    value: 'signin',
-                    child: Text('Masuk ke Sparein'),
+                    value: 'saved',
+                    child: Text('Panduan tersimpan'),
                   ),
-              ],
+                  const PopupMenuItem(
+                    value: 'import',
+                    child: Text('Impor dari iFixit'),
+                  ),
+                  if (_session.signedIn)
+                    const PopupMenuItem(
+                      value: 'signout',
+                      child: Text('Keluar dari akun'),
+                    )
+                  else
+                    const PopupMenuItem(
+                      value: 'signin',
+                      child: Text('Masuk ke Sparein'),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: _guides == null
+                  ? const SizedBox.shrink()
+                  : FutureBuilder<List<RepairGuide>>(
+                      future: _guides,
+                      builder: (context, snapshot) {
+                        if (snapshot.hasError) {
+                          return _GuideStatus(
+                            icon: Icons.cloud_off_outlined,
+                            title: 'Panduan gagal dimuat',
+                            message: 'Periksa koneksi, lalu coba lagi.',
+                            action: FilledButton.tonal(
+                              onPressed: _reload,
+                              child: const Text('Coba lagi'),
+                            ),
+                          );
+                        }
+                        if (!snapshot.hasData) {
+                          return const Center(
+                            child: CircularProgressIndicator(
+                              semanticsLabel: 'Memuat panduan',
+                            ),
+                          );
+                        }
+                        return _buildCatalog(context, snapshot.requireData);
+                      },
+                    ),
             ),
           ],
         ),
-        body: _guides == null
-            ? null
-            : FutureBuilder<List<RepairGuide>>(
-                future: _guides,
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) {
-                    return _GuideStatus(
-                      icon: Icons.cloud_off_outlined,
-                      title: 'Panduan gagal dimuat',
-                      message: 'Periksa koneksi, lalu coba lagi.',
-                      action: FilledButton.tonal(
-                        onPressed: _reload,
-                        child: const Text('Coba lagi'),
-                      ),
-                    );
-                  }
-                  if (!snapshot.hasData) {
-                    return const Center(
-                      child: CircularProgressIndicator(
-                        semanticsLabel: 'Memuat panduan',
-                      ),
-                    );
-                  }
-                  return _buildCatalog(context, snapshot.requireData);
-                },
-              ),
       ),
     );
   }
@@ -354,11 +364,6 @@ class _GuidesPageState extends State<GuidesPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Text(
-                        'Langkah demi langkah memperbaiki barangmu sendiri.',
-                        style: theme.textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: 12),
                       FilledButton.icon(
                         onPressed: _openEditor,
                         icon: const Icon(Icons.add),

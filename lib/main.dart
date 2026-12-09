@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/theme/app_theme.dart';
 import 'package:sparein_mobile/core/widgets/app_shell.dart';
 
 void main() {
@@ -13,10 +14,7 @@ class SpareinApp extends StatelessWidget {
     return MaterialApp(
       title: 'Sparein',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.teal),
-        useMaterial3: true,
-      ),
+      theme: buildAppTheme(),
       home: const AppShell(),
     );
   }

@@ -129,6 +129,18 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+    // kartu sekarang satu kolom, jadi kartu ThinkPad perlu digulir dulu
+    await tester.scrollUntilVisible(
+      find.text('ThinkPad X220'),
+      200,
+      scrollable: find
+          .byWidgetPredicate(
+            (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+          )
+          .first,
+    );
+    await tester.ensureVisible(find.text('ThinkPad X220'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('ThinkPad X220'));
     await tester.pumpAndSettle();
 

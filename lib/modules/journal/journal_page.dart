@@ -1,181 +1,429 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:sparein_mobile/core/network/api_client.dart';
-import 'package:sparein_mobile/modules/journal/journal_format.dart';
+import 'package:sparein_mobile/modules/journal/journal_detail_page.dart';
+import 'package:sparein_mobile/modules/journal/journal_form_page.dart';
+import 'package:sparein_mobile/modules/journal/journal_formatting.dart';
+import 'package:sparein_mobile/modules/journal/journal_models.dart';
 import 'package:sparein_mobile/modules/journal/journal_service.dart';
-import 'package:sparein_mobile/modules/journal/models/impact_summary.dart';
-
-// Warna dari design token web (core/static/core/base.css).
-const _blue200 = Color(0xFFB0D7FB);
-const _blue500 = Color(0xFF1581EE);
-const _success = Color(0xFF16A34A);
-const _muted = Color(0xFF5B6472);
+import 'package:sparein_mobile/modules/journal/journal_theme.dart';
+import 'package:sparein_mobile/modules/journal/journal_widgets.dart';
 
 class JournalPage extends StatefulWidget {
-  const JournalPage({super.key, this.api});
+  const JournalPage({super.key, this.service});
 
-  final ApiClient? api;
+  final JournalService? service;
 
   @override
   State<JournalPage> createState() => _JournalPageState();
 }
 
 class _JournalPageState extends State<JournalPage> {
-  late final Future<JournalSummary> _summary = JournalService(api: widget.api)
-      .fetchSummary();
+  static const int _pageSize = 12;
+
+  late final JournalService _service = widget.service ?? JournalService();
+
+  bool _loading = true;
+  bool _loadingLogs = false;
+  String? _errorMessage;
+  JournalSummary? _summary;
+  PaginatedLogs? _logs;
+  String _activeStatus = '';
+  int _page = 1;
+  bool _showHowCalculated = false;
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Jurnal Perbaikan')),
-      body: FutureBuilder<JournalSummary>(
-        future: _summary,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return const Center(child: Text('Gagal memuat jurnal.'));
-          }
-          final summary = snapshot.data!;
-          final impact = summary.personal ?? summary.site;
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Text(
-                summary.isMember
-                    ? 'Catatan semua perbaikan yang kamu kerjakan.'
-                    : 'Dampak nyata dari perbaikan yang dicatat komunitas Sparein.',
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 20 / 14,
-                  color: _muted,
-                ),
-              ),
-              const SizedBox(height: 16),
-              _StatTile(
-                icon: Icons.check_circle_outline,
-                color: _success,
-                value: '${impact.repairs}',
-                label: 'perbaikan berhasil',
-              ),
-              const SizedBox(height: 12),
-              _StatTile(
-                icon: Icons.eco_outlined,
-                color: _success,
-                value: JournalFormat.kg(impact.wasteAvoidedKg),
-                label: 'limbah elektronik terhindar',
-              ),
-              const SizedBox(height: 12),
-              _StatTile(
-                icon: Icons.account_balance_wallet_outlined,
-                color: _blue500,
-                value: JournalFormat.rupiahShort(impact.costAvoided),
-                label: 'biaya ganti baru yang dihemat',
-              ),
-              if (!summary.isMember) ...[
-                const SizedBox(height: 16),
-                const _LoginHint(),
-              ],
-            ],
-          );
-        },
+  void initState() {
+    super.initState();
+    _loadAll();
+  }
+
+  Future<void> _loadAll() async {
+    setState(() {
+      _loading = true;
+      _errorMessage = null;
+    });
+    try {
+      final summary = await _service.fetchSummary();
+      PaginatedLogs? logs;
+      if (!summary.isVisitor) {
+        logs = await _service.fetchLogs(status: _activeStatus, page: _page);
+      }
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _summary = summary;
+        _logs = logs;
+        _loading = false;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _loading = false;
+        _errorMessage = 'Gagal memuat jurnal perbaikan.';
+      });
+    }
+  }
+
+  Future<void> _loadLogs({String? status, int? page}) async {
+    final targetStatus = status ?? _activeStatus;
+    final targetPage = page ?? _page;
+    setState(() {
+      _activeStatus = targetStatus;
+      _page = targetPage;
+      _loadingLogs = true;
+    });
+    try {
+      final logs = await _service.fetchLogs(
+        status: targetStatus,
+        page: targetPage,
+      );
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        _logs = logs;
+        _loadingLogs = false;
+      });
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      setState(() => _loadingLogs = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gagal memuat daftar catatan.')),
+      );
+    }
+  }
+
+  Future<void> _openCreate() async {
+    final created = await Navigator.of(context).push<RepairLogItem>(
+      MaterialPageRoute(builder: (_) => JournalFormPage(service: _service)),
+    );
+    if (created != null && mounted) {
+      final impact = created.impact;
+      final message = impact == null
+          ? 'Catatan tersimpan.'
+          : 'Catatan tersimpan. Kamu baru saja menyelamatkan '
+                '${formatKg(impact.wasteAvoidedKg)} limbah!';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+      await _loadAll();
+    }
+  }
+
+  Future<void> _openEdit(RepairLogItem log) async {
+    final updated = await Navigator.of(context).push<RepairLogItem>(
+      MaterialPageRoute(
+        builder: (_) => JournalFormPage(service: _service, existing: log),
       ),
     );
+    if (updated != null && mounted) {
+      final impact = updated.impact;
+      final message = impact == null
+          ? 'Catatan tersimpan.'
+          : 'Catatan tersimpan. Kamu baru saja menyelamatkan '
+                '${formatKg(impact.wasteAvoidedKg)} limbah!';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+      await _loadAll();
+    }
   }
-}
 
-/// Meniru `journal/_stat_tiles.html`: ikon, angka, lalu keterangan.
-class _StatTile extends StatelessWidget {
-  const _StatTile({
-    required this.icon,
-    required this.color,
-    required this.value,
-    required this.label,
-  });
+  Future<void> _openDetail(RepairLogItem log) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => JournalDetailPage(initialLog: log, service: _service),
+      ),
+    );
+    if (changed == true && mounted) {
+      await _loadAll();
+    }
+  }
 
-  final IconData icon;
-  final Color color;
-  final String value;
-  final String label;
+  Future<void> _changeStatus(RepairLogItem log, RepairStatus nextStatus) async {
+    try {
+      final res = await _service.updateStatus(log.id, nextStatus);
+      if (!mounted) {
+        return;
+      }
+      setState(() {
+        if (_summary != null) {
+          _summary = JournalSummary(
+            summary: res.summary,
+            site: _summary!.site,
+            byStatus: res.byStatus,
+          );
+        }
+        if (_logs != null) {
+          final updated =
+              [
+                    for (final item in _logs!.results)
+                      if (item.id == res.log.id) res.log else item,
+                  ]
+                  .where(
+                    (item) =>
+                        _activeStatus.isEmpty ||
+                        item.status.value == _activeStatus,
+                  )
+                  .toList();
+          _logs = PaginatedLogs(
+            count: _activeStatus.isEmpty
+                ? _logs!.count
+                : res.byStatus[_activeStatus] ?? updated.length,
+            hasNext: _logs!.hasNext,
+            hasPrevious: _logs!.hasPrevious,
+            results: updated,
+          );
+        }
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Status diubah jadi ${res.log.status.label}.')),
+      );
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Status gagal diubah. Coba lagi.')),
+      );
+    }
+  }
+
+  Future<void> _deleteLog(RepairLogItem log) async {
+    final confirmed = await showDeleteJournalDialog(context, log);
+    if (!confirmed || !mounted) {
+      return;
+    }
+    try {
+      await _service.deleteLog(log.id);
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Catatan dihapus.')));
+      await _loadAll();
+    } catch (_) {
+      if (!mounted) {
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Gagal menghapus catatan.')));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: _blue200),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(icon, color: color),
-          ),
-          const SizedBox(width: 16),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  value,
-                  style: const TextStyle(
-                    fontSize: 20,
-                    height: 28 / 20,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    fontSize: 14,
-                    height: 20 / 14,
-                    color: _muted,
-                  ),
-                ),
-              ],
-            ),
+    final summary = _summary;
+    final showFab = summary != null && !summary.isVisitor;
+
+    return Scaffold(
+      backgroundColor: JournalColors.surface,
+      appBar: AppBar(
+        title: const Text('Jurnal Perbaikan'),
+        actions: [
+          IconButton(
+            tooltip: 'Muat ulang',
+            onPressed: _loadAll,
+            icon: const Icon(Icons.refresh),
           ),
         ],
       ),
+      floatingActionButton: showFab
+          ? FloatingActionButton(
+              onPressed: _openCreate,
+              backgroundColor: JournalColors.blue500,
+              foregroundColor: JournalColors.white,
+              tooltip: 'Tambah catatan',
+              child: const Icon(Icons.add),
+            )
+          : null,
+      body: _buildBody(),
     );
   }
-}
 
-/// Ajakan untuk visitor, teks sama dengan kartu `j-cta` di web.
-class _LoginHint extends StatelessWidget {
-  const _LoginHint();
+  Widget _buildBody() {
+    if (_loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_errorMessage != null || _summary == null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(_errorMessage ?? 'Gagal memuat jurnal perbaikan.'),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _loadAll,
+                child: const Text('Coba lagi'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border.all(color: _blue200),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: const Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    final summary = _summary!;
+    if (summary.isVisitor) {
+      return RefreshIndicator(
+        onRefresh: _loadAll,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            const Text(
+              'Dampak nyata dari perbaikan yang dicatat komunitas Sparein.',
+              style: TextStyle(fontSize: 15, color: JournalColors.muted),
+            ),
+            const SizedBox(height: 16),
+            JournalImpactTiles(stats: summary.site),
+            const SizedBox(height: 20),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: JournalColors.white,
+                border: Border.all(color: JournalColors.blue200),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Catat perbaikanmu sendiri',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      color: JournalColors.ink,
+                    ),
+                  ),
+                  SizedBox(height: 6),
+                  Text(
+                    'Masuk untuk menyimpan riwayat perbaikan dan melihat berapa '
+                    'limbah elektronik yang kamu hindari.',
+                    style: TextStyle(
+                      fontSize: 14,
+                      height: 20 / 14,
+                      color: JournalColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final logs = _logs;
+    final totalPages = logs == null || logs.count == 0
+        ? 1
+        : (logs.count + _pageSize - 1) ~/ _pageSize;
+
+    return RefreshIndicator(
+      onRefresh: _loadAll,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
         children: [
-          Text(
-            'Catat perbaikanmu sendiri',
-            style: TextStyle(
-              fontSize: 18,
-              height: 28 / 18,
-              fontWeight: FontWeight.w600,
+          const Text(
+            'Catatan semua perbaikan yang kamu kerjakan.',
+            style: TextStyle(fontSize: 15, color: JournalColors.muted),
+          ),
+          const SizedBox(height: 16),
+          JournalImpactTiles(
+            stats: summary.summary!,
+            totalNotes: summary.totalLogs,
+          ),
+          const SizedBox(height: 12),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              onPressed: () =>
+                  setState(() => _showHowCalculated = !_showHowCalculated),
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                foregroundColor: JournalColors.blue700,
+              ),
+              child: const Text('Gimana dampak dihitung?'),
             ),
           ),
-          SizedBox(height: 4),
-          Text(
-            'Masuk untuk menyimpan riwayat perbaikan dan melihat berapa limbah elektronik yang kamu hindari.',
-            style: TextStyle(fontSize: 14, height: 20 / 14),
-          ),
+          if (_showHowCalculated) ...[
+            const SizedBox(height: 4),
+            const JournalAlertBanner(
+              message:
+                  'Dampak dihitung otomatis setiap catatan berstatus Berhasil. '
+                  'Berat limbah dan harga ganti baru diambil dari rata-rata '
+                  'kategori perangkatnya, lalu biaya perbaikanmu dikurangkan '
+                  'dari harga ganti baru untuk mendapat biaya yang dihemat.',
+            ),
+          ],
+          if (summary.totalLogs > 0) ...[
+            const SizedBox(height: 8),
+            JournalStatusTabs(
+              activeStatus: _activeStatus,
+              summary: summary,
+              onSelect: (status) => _loadLogs(status: status, page: 1),
+            ),
+          ],
+          const SizedBox(height: 16),
+          if (_loadingLogs)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 32),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (summary.totalLogs == 0)
+            JournalEmptyState(onAdd: _openCreate)
+          else if (logs == null || logs.results.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 32),
+              child: Center(
+                child: Text(
+                  'Belum ada catatan dengan status ini.',
+                  style: TextStyle(color: JournalColors.muted),
+                ),
+              ),
+            )
+          else ...[
+            for (var i = 0; i < logs.results.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              JournalLogCard(
+                log: logs.results[i],
+                onTap: () => _openDetail(logs.results[i]),
+                onChangeStatus: (s) => _changeStatus(logs.results[i], s),
+                onEdit: () => _openEdit(logs.results[i]),
+                onDelete: () => _deleteLog(logs.results[i]),
+              ),
+            ],
+            if (totalPages > 1) ...[
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  OutlinedButton(
+                    onPressed: logs.hasPrevious
+                        ? () => _loadLogs(page: _page - 1)
+                        : null,
+                    child: const Text('Sebelumnya'),
+                  ),
+                  Text(
+                    'Halaman $_page dari $totalPages',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: JournalColors.muted,
+                    ),
+                  ),
+                  OutlinedButton(
+                    onPressed: logs.hasNext
+                        ? () => _loadLogs(page: _page + 1)
+                        : null,
+                    child: const Text('Berikutnya'),
+                  ),
+                ],
+              ),
+            ],
+          ],
         ],
       ),
     );

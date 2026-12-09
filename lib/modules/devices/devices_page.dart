@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/theme/app_colors.dart';
+import 'package:sparein_mobile/core/widgets/page_header.dart';
+import 'package:sparein_mobile/core/widgets/sparein_app_bar.dart';
 import 'package:sparein_mobile/modules/devices/device_detail_page.dart';
 import 'package:sparein_mobile/modules/devices/devices_service.dart';
 import 'package:sparein_mobile/modules/devices/models/device.dart';
@@ -146,6 +149,59 @@ class _DevicesPageState extends State<DevicesPage> {
           ),
         ],
       ),
+      appBar: const SpareinAppBar(),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: FutureBuilder<List<Device>>(
+          future: _future,
+          builder: _buildResults,
+        ),
+      ),
+    );
+  }
+
+  /// Judul, cari, dan chip kategori ikut digulir bareng daftar, kayak di Figma.
+  Widget _buildTop() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const PageHeader(
+          title: 'Perangkat',
+          subtitle: 'Cari model barangmu untuk melihat detailnya.',
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+          child: TextField(
+            controller: _search,
+            textInputAction: TextInputAction.search,
+            onSubmitted: _submitSearch,
+            decoration: const InputDecoration(
+              hintText: 'Cari nama perangkat',
+              prefixIcon: Icon(Icons.search),
+            ),
+          ),
+        ),
+        if (_categories.isNotEmpty)
+          SizedBox(
+            height: 48,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                for (final e in _categories.entries)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: FilterChip(
+                      label: Text(e.value),
+                      selected: _category == e.key,
+                      onSelected: (_) => _toggleCategory(e.key),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 8),
+      ],
     );
   }
 
@@ -155,6 +211,25 @@ class _DevicesPageState extends State<DevicesPage> {
     }
     if (s.hasError) {
       return LoadError(message: 'Gagal memuat perangkat.', onRetry: _reload);
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _buildTop(),
+          const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ],
+      );
+    }
+    if (s.hasError) {
+      return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        children: [
+          _buildTop(),
+          LoadError(message: 'Gagal memuat perangkat.', onRetry: _reload),
+        ],
+      );
     }
     final devices = s.data!;
     if (devices.isEmpty) {
@@ -188,6 +263,42 @@ class _DevicesPageState extends State<DevicesPage> {
 }
 
 /// Meniru `devices/_card.html`: gambar 4:3 di atas, nama, lalu merek.
+        children: [
+          _buildTop(),
+          const Padding(
+            padding: EdgeInsets.all(32),
+            child: Text(
+              'Perangkat tidak ditemukan.',
+              textAlign: TextAlign.center,
+            ),
+          ),
+          if (_filtered)
+            Center(
+              child: TextButton(
+                onPressed: _resetFilters,
+                child: const Text('Reset filter'),
+              ),
+            ),
+        ],
+      );
+    }
+    return ListView.builder(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.only(bottom: 16),
+      itemCount: devices.length + 1,
+      itemBuilder: (_, i) {
+        if (i == 0) return _buildTop();
+        final device = devices[i - 1];
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: DeviceCard(device: device, onTap: () => _openDetail(device)),
+        );
+      },
+    );
+  }
+}
+
+/// Kartu katalog sesuai P10 di Figma: kotak gambar, nama, lalu merek.
 class DeviceCard extends StatelessWidget {
   const DeviceCard({super.key, required this.device, this.onTap});
 
@@ -197,6 +308,7 @@ class DeviceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
     return Card(
       clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.zero,
@@ -229,6 +341,36 @@ class DeviceCard extends StatelessWidget {
               ),
             ),
           ],
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: SizedBox(
+                  height: 180,
+                  width: double.infinity,
+                  child: ColoredBox(
+                    color: AppColors.blue50,
+                    child: DeviceImage(url: device.imageUrl),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                device.name,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: text.titleMedium,
+              ),
+              if (device.brand.isNotEmpty)
+                Text(
+                  device.brand,
+                  style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -245,6 +387,11 @@ class DeviceImage extends StatelessWidget {
   Widget build(BuildContext context) {
     const placeholder = Center(
       child: Icon(Icons.inventory_2_outlined, size: 40),
+      child: Icon(
+        Icons.smartphone_outlined,
+        size: 40,
+        color: AppColors.blue300,
+      ),
     );
     if (url.isEmpty) return placeholder;
     return Padding(
