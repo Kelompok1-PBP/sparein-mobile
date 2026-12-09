@@ -63,7 +63,7 @@ Flutter (lib/modules/*) --HTTP/JSON--> Django REST Framework (PWS) --> Database
 
 Base URL diatur di [`lib/core/config/api_config.dart`](lib/core/config/api_config.dart) dan bisa di-override lewat `--dart-define=API_BASE_URL=...`.
 
-Autentikasi pakai token DRF. Pengguna masuk lewat avatar di kanan atas, aplikasi mengirim username dan password ke `POST /api/v1/auth/token/`, lalu token yang didapat disimpan di memori (`AuthState`) dan dikirim di header `Authorization: Token <token>` oleh modul yang butuh login. Token hilang saat aplikasi ditutup. Modul Panduan masih memakai sesi login web (`/accounts/login/`) karena fitur menulis dan menyimpan panduan mengikuti alur situs.
+Autentikasi pakai token DRF dan dipakai bersama semua modul. Pengguna masuk atau daftar lewat avatar di kanan atas (atau tombol Masuk di modul mana pun). Aplikasi mengirim username dan password ke `POST /api/v1/auth/token/`, atau ke `POST /api/v1/auth/register/` untuk akun baru, lalu token disimpan di memori (`AuthState`) dan dikirim di header `Authorization: Token <token>`. Peran akun diambil dari `GET /api/v1/auth/me/`, dan tombol Keluar memanggil `POST /api/v1/auth/logout/` supaya tokennya dihapus. Modul Panduan masih butuh sesi web untuk menulis panduan, jadi sesi itu ikut dibuka otomatis dengan akun yang sama saat masuk. Password tidak disimpan, dan token hilang saat aplikasi ditutup.
 
 Contoh request dan respons:
 
