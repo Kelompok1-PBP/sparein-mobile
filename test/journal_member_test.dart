@@ -281,4 +281,51 @@ void main() {
     await tester.pumpAndSettle();
     expect(backend.requests.length, before);
   });
+
+  testWidgets('kembali ke tab jurnal memuat ulang catatan', (tester) async {
+    final backend = _Journal();
+    final service = JournalService(
+      baseUrl: 'http://host',
+      client: MockClient(backend.handle),
+    );
+    Widget stack(int index) => MaterialApp(
+      home: IndexedStack(
+        index: index,
+        children: [
+          const Text('tab lain'),
+          JournalPage(service: service),
+        ],
+      ),
+    );
+    await tester.pumpWidget(stack(1));
+    await tester.pumpAndSettle();
+    final first = backend.requests.length;
+
+    await tester.pumpWidget(stack(0));
+    await tester.pumpAndSettle();
+    expect(backend.requests.length, first);
+
+    await tester.pumpWidget(stack(1));
+    await tester.pumpAndSettle();
+    expect(backend.requests.length, greaterThan(first));
+  });
+
+  testWidgets('jurnal kosong tidak menampilkan tombol tambah ganda', (
+    tester,
+  ) async {
+    final backend = _Journal()..logs.clear();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: JournalPage(
+          service: JournalService(
+            baseUrl: 'http://host',
+            client: MockClient(backend.handle),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(FloatingActionButton), findsNothing);
+    expect(find.text('Tambah catatan'), findsOneWidget);
+  });
 }

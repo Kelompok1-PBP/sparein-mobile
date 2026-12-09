@@ -42,6 +42,18 @@ class _JournalPageState extends State<JournalPage> {
     _loadAll();
   }
 
+  bool _visible = true;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // tab lain bisa menambah catatan (misalnya dari panduan), jadi muat ulang
+    // tiap kali tab Jurnal dibuka lagi
+    final visible = Visibility.of(context);
+    if (visible && !_visible && !_loading) _loadAll();
+    _visible = visible;
+  }
+
   @override
   void dispose() {
     AuthState.instance.removeListener(_onAuthChanged);
@@ -236,7 +248,9 @@ class _JournalPageState extends State<JournalPage> {
   @override
   Widget build(BuildContext context) {
     final summary = _summary;
-    final showFab = summary != null && !summary.isVisitor;
+    // jurnal kosong sudah punya tombol Tambah catatan sendiri
+    final showFab =
+        summary != null && !summary.isVisitor && summary.totalLogs > 0;
 
     return Scaffold(
       backgroundColor: JournalColors.surface,
