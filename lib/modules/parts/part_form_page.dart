@@ -1,10 +1,13 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:sparein_mobile/core/network/api_client.dart';
+import 'package:sparein_mobile/core/theme/app_colors.dart';
+import 'package:sparein_mobile/core/widgets/info_note.dart';
 import 'package:sparein_mobile/modules/parts/models/part.dart';
 import 'package:sparein_mobile/modules/parts/models/part_draft.dart';
 import 'package:sparein_mobile/modules/parts/parts_login_page.dart';
 import 'package:sparein_mobile/modules/parts/parts_service.dart';
+import 'package:sparein_mobile/modules/parts/widgets/parts_widgets.dart';
 
 /// Batas harga, sama dengan `MAX_PRICE` di Django.
 const _maxPrice = 1000000000;
@@ -26,6 +29,9 @@ const _fieldKeys = {
   'contact',
 };
 
+/// Jarak antar kolom di dalam kartu.
+const _gap = SizedBox(height: 16);
+
 /// `null` kalau [value] URL `https://` dengan host, selain itu [message].
 String? _httpsError(String value, String message) {
   final uri = Uri.tryParse(value);
@@ -38,7 +44,7 @@ String? _maxLength(String value, int max) =>
 
 /// Form tambah suku cadang lewat `POST /api/v1/parts/`.
 ///
-/// Kembali `true` lewat `Navigator.pop` kalau tersimpan.
+/// Kembali `true` lewat `Navigator.pop` kalau tersimpan, `false` kalau batal.
 class PartFormPage extends StatefulWidget {
   const PartFormPage({super.key, required this.service});
 
@@ -76,9 +82,6 @@ class _PartFormPageState extends State<PartFormPage> {
   String? _device;
   Map<String, String> _serverErrors = const {};
   bool _saving = false;
-
-  /// Dinaikkan saat reset supaya semua kolom dibuat ulang dalam keadaan kosong.
-  int _resetCount = 0;
 
   @override
   void initState() {
@@ -235,191 +238,232 @@ class _PartFormPageState extends State<PartFormPage> {
     }
   }
 
-  void _reset() {
-    for (final controller in _controllers) {
-      controller.clear();
-    }
-    setState(() {
-      _category = null;
-      _device = null;
-      _serverErrors = const {};
-      _resetCount++;
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
     final sourceError = _serverErrors['source'];
     return Scaffold(
       appBar: AppBar(title: const Text('Tambah suku cadang')),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          key: ValueKey(_resetCount),
           padding: const EdgeInsets.all(16),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _SectionTitle('Data suku cadang'),
-              TextFormField(
-                controller: _name,
-                textInputAction: TextInputAction.next,
-                decoration: _input(
-                  'Nama suku cadang',
-                  hint: 'Contoh Baterai iPhone 11',
-                ),
-                validator: _check(
-                  'name',
-                  (v) => _required(v, 'Nama wajib diisi.', 200),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _partNumber,
-                textInputAction: TextInputAction.next,
-                decoration: _input(
-                  'Nomor part (opsional)',
-                  hint: 'Kode resmi dari pabrik kalau ada',
-                ),
-                validator: _check('part_number', (v) => _maxLength(v, 100)),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _category,
-                decoration: _input('Kategori'),
-                items: [
-                  for (final entry in partCategories.entries)
-                    DropdownMenuItem(
-                      value: entry.key,
-                      child: Text(entry.value),
+              _FormSection(
+                title: '1. Info suku cadang',
+                children: [
+                  const FieldLabel('Nama suku cadang', required: true),
+                  TextFormField(
+                    key: const ValueKey('part-name'),
+                    controller: _name,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      helperText: 'Contoh: Baterai iPhone 11.',
                     ),
-                ],
-                onChanged: (value) => setState(() => _category = value),
-                validator: (value) => value == null
-                    ? 'Pilih kategori.'
-                    : _serverErrors['category'],
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _description,
-                minLines: 2,
-                maxLines: 5,
-                keyboardType: TextInputType.multiline,
-                decoration: _input('Deskripsi (opsional)'),
-                validator: _check('description', (_) => null),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _imageUrl,
-                keyboardType: TextInputType.url,
-                decoration: _input('URL gambar (opsional)', hint: 'https://…'),
-                validator: _check(
-                  'image_url',
-                  (v) => v.isEmpty
-                      ? null
-                      : _httpsError(v, 'URL gambar harus diawali https://.'),
-                ),
-              ),
-              const _SectionTitle('Cocok untuk perangkat'),
-              _deviceField(),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _note,
-                decoration: _input(
-                  'Catatan (opsional)',
-                  hint: 'Contoh Cuma versi global',
-                ),
-                validator: _check('note', (v) => _maxLength(v, 200)),
-              ),
-              const _SectionTitle('Tempat beli (opsional)'),
-              Text(
-                'Kalau salah satu kolom toko diisi, nama toko, kota, harga, '
-                'dan link toko wajib diisi.',
-                style: theme.textTheme.bodySmall,
-              ),
-              if (sourceError != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    sourceError,
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.error,
+                    validator: _check(
+                      'name',
+                      (v) => _required(v, 'Nama wajib diisi.', 200),
                     ),
                   ),
-                ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _vendor,
-                textInputAction: TextInputAction.next,
-                decoration: _input('Nama toko'),
-                validator: _check(
-                  'vendor_name',
-                  (v) => _sourceRequired(v, 'Nama toko wajib diisi.', 100),
-                ),
+                  _gap,
+                  const FieldLabel('Nomor part', optional: true),
+                  TextFormField(
+                    key: const ValueKey('part-number'),
+                    controller: _partNumber,
+                    textInputAction: TextInputAction.next,
+                    decoration: const InputDecoration(
+                      helperText: 'Kode resmi dari pabrik kalau ada.',
+                    ),
+                    validator: _check('part_number', (v) => _maxLength(v, 100)),
+                  ),
+                  _gap,
+                  const FieldLabel('Kategori', required: true),
+                  DropdownButtonFormField<String>(
+                    key: const ValueKey('part-category'),
+                    initialValue: _category,
+                    hint: const Text('Pilih kategori'),
+                    items: [
+                      for (final entry in partCategories.entries)
+                        DropdownMenuItem(
+                          value: entry.key,
+                          child: Text(entry.value),
+                        ),
+                    ],
+                    onChanged: (value) => setState(() => _category = value),
+                    validator: (value) => value == null
+                        ? 'Pilih kategori.'
+                        : _serverErrors['category'],
+                  ),
+                  _gap,
+                  const FieldLabel('Deskripsi', optional: true),
+                  TextFormField(
+                    key: const ValueKey('part-description'),
+                    controller: _description,
+                    minLines: 4,
+                    maxLines: 8,
+                    keyboardType: TextInputType.multiline,
+                    decoration: const InputDecoration(
+                      hintText: 'Jelaskan singkat suku cadang ini.',
+                    ),
+                    validator: _check('description', (_) => null),
+                  ),
+                  _gap,
+                  const FieldLabel('URL gambar', optional: true),
+                  TextFormField(
+                    key: const ValueKey('part-image-url'),
+                    controller: _imageUrl,
+                    keyboardType: TextInputType.url,
+                    decoration: const InputDecoration(hintText: 'https://'),
+                    validator: _check(
+                      'image_url',
+                      (v) => v.isEmpty
+                          ? null
+                          : _httpsError(
+                              v,
+                              'URL gambar harus diawali https://.',
+                            ),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _city,
-                textInputAction: TextInputAction.next,
-                decoration: _input('Kota'),
-                validator: _check(
-                  'city',
-                  (v) => _sourceRequired(v, 'Kota wajib diisi.', 100),
-                ),
+              _FormSection(
+                title: '2. Cocok untuk perangkat',
+                children: [
+                  _InnerBlock(
+                    title: 'Perangkat 1',
+                    children: [
+                      const FieldLabel('Perangkat', required: true),
+                      _deviceField(),
+                      _gap,
+                      const FieldLabel('Catatan', optional: true),
+                      TextFormField(
+                        key: const ValueKey('part-note'),
+                        controller: _note,
+                        decoration: const InputDecoration(
+                          hintText: 'Semua varian',
+                        ),
+                        validator: _check('note', (v) => _maxLength(v, 200)),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _price,
-                textInputAction: TextInputAction.next,
-                keyboardType: TextInputType.number,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: _input('Harga (Rp)', hint: '185000'),
-                validator: _check('price', _priceError),
+              _FormSection(
+                title: '3. Tempat beli (opsional)',
+                children: [
+                  const InfoNote(
+                    'Sebagian data toko masuk otomatis. Kalau kamu tahu toko '
+                    'lain, tambahkan di sini.',
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'Kalau salah satu kolom toko diisi, nama toko, kota, '
+                    'harga, dan link toko wajib diisi.',
+                    style: text.bodyMedium?.copyWith(color: AppColors.muted),
+                  ),
+                  if (sourceError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Text(
+                        sourceError,
+                        style: text.bodyMedium?.copyWith(
+                          color: AppColors.danger,
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 12),
+                  _InnerBlock(
+                    title: 'Toko 1',
+                    children: [
+                      const FieldLabel('Nama toko', required: true),
+                      TextFormField(
+                        key: const ValueKey('source-vendor'),
+                        controller: _vendor,
+                        textInputAction: TextInputAction.next,
+                        validator: _check(
+                          'vendor_name',
+                          (v) =>
+                              _sourceRequired(v, 'Nama toko wajib diisi.', 100),
+                        ),
+                      ),
+                      _gap,
+                      const FieldLabel('Kota', required: true),
+                      TextFormField(
+                        key: const ValueKey('source-city'),
+                        controller: _city,
+                        textInputAction: TextInputAction.next,
+                        validator: _check(
+                          'city',
+                          (v) => _sourceRequired(v, 'Kota wajib diisi.', 100),
+                        ),
+                      ),
+                      _gap,
+                      const FieldLabel('Harga', required: true),
+                      TextFormField(
+                        key: const ValueKey('source-price'),
+                        controller: _price,
+                        textInputAction: TextInputAction.next,
+                        keyboardType: TextInputType.number,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.digitsOnly,
+                        ],
+                        decoration: const InputDecoration(
+                          prefixText: 'Rp ',
+                          prefixStyle: TextStyle(color: AppColors.muted),
+                          hintText: '185000',
+                        ),
+                        validator: _check('price', _priceError),
+                      ),
+                      _gap,
+                      const FieldLabel('Link toko', required: true),
+                      TextFormField(
+                        key: const ValueKey('source-url'),
+                        controller: _url,
+                        textInputAction: TextInputAction.next,
+                        keyboardType: TextInputType.url,
+                        decoration: const InputDecoration(
+                          helperText: 'Harus diawali https://',
+                        ),
+                        validator: _check('url', _urlError),
+                      ),
+                      _gap,
+                      const FieldLabel('Kontak', optional: true),
+                      TextFormField(
+                        key: const ValueKey('source-contact'),
+                        controller: _contact,
+                        decoration: const InputDecoration(
+                          hintText: 'Nomor WhatsApp atau akun toko',
+                        ),
+                        validator: _check('contact', (v) => _maxLength(v, 100)),
+                      ),
+                    ],
+                  ),
+                ],
               ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _url,
-                textInputAction: TextInputAction.next,
-                keyboardType: TextInputType.url,
-                decoration: _input('Link toko', hint: 'https://…'),
-                validator: _check('url', _urlError),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _contact,
-                decoration: _input(
-                  'Kontak (opsional)',
-                  hint: 'Nomor WhatsApp atau akun toko',
-                ),
-                validator: _check('contact', (v) => _maxLength(v, 100)),
-              ),
-            ],
-          ),
-        ),
-      ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Row(
-            children: [
-              Expanded(
-                child: OutlinedButton(
-                  onPressed: _saving ? null : _reset,
-                  child: const Text('Reset'),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
+              const SizedBox(height: 8),
+              // Tetap biru saat menyimpan supaya spinner putih kelihatan;
+              // ketukan diabaikan, dan _submit juga menolak saat _saving.
+              AbsorbPointer(
+                absorbing: _saving,
                 child: FilledButton(
-                  onPressed: _saving ? null : _submit,
+                  onPressed: _submit,
                   child: _saving
                       ? const SizedBox.square(
                           dimension: 20,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: AppColors.white,
+                          ),
                         )
-                      : const Text('Simpan'),
+                      : const Text('Simpan suku cadang'),
                 ),
+              ),
+              const SizedBox(height: 12),
+              OutlinedButton(
+                onPressed: _saving ? null : () => Navigator.pop(context, false),
+                child: const Text('Batal'),
               ),
             ],
           ),
@@ -457,9 +501,10 @@ class _PartFormPageState extends State<PartFormPage> {
           );
         }
         return DropdownButtonFormField<String>(
+          key: const ValueKey('part-device'),
           initialValue: _device,
           isExpanded: true,
-          decoration: _input('Perangkat'),
+          hint: const Text('Pilih perangkat'),
           items: [
             for (final device in devices)
               DropdownMenuItem(
@@ -476,22 +521,70 @@ class _PartFormPageState extends State<PartFormPage> {
   }
 }
 
-InputDecoration _input(String label, {String? hint}) => InputDecoration(
-  labelText: label,
-  hintText: hint,
-  border: const OutlineInputBorder(),
-);
+/// Judul kelompok (mis. "1. Info suku cadang") di atas kartu berisi kolom.
+class _FormSection extends StatelessWidget {
+  const _FormSection({required this.title, required this.children});
 
-class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.text);
-
-  final String text;
+  final String title;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.only(top: 16, bottom: 8),
-      child: Text(text, style: Theme.of(context).textTheme.titleMedium),
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w700, color: AppColors.ink),
+          ),
+          const SizedBox(height: 8),
+          Card(
+            margin: EdgeInsets.zero,
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Blok "Perangkat 1" / "Toko 1" di dalam kartu kelompok.
+class _InnerBlock extends StatelessWidget {
+  const _InnerBlock({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        border: Border.all(color: AppColors.blue200),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: Theme.of(context).textTheme.titleSmall
+                ?.copyWith(fontWeight: FontWeight.w600, color: AppColors.ink),
+          ),
+          const SizedBox(height: 12),
+          ...children,
+        ],
+      ),
     );
   }
 }

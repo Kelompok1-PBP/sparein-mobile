@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:sparein_mobile/core/network/api_client.dart';
+import 'package:sparein_mobile/core/theme/app_colors.dart';
 import 'package:sparein_mobile/modules/parts/parts_service.dart';
+import 'package:sparein_mobile/modules/parts/widgets/parts_widgets.dart';
 
 /// Masuk dengan akun Sparein untuk mendapat token DRF.
 ///
-/// Kembali `true` lewat `Navigator.pop` kalau berhasil.
+/// Dipakai modul Suku Cadang dan menu akun global. Kembali `true` lewat
+/// `Navigator.pop` kalau berhasil.
 class PartsLoginPage extends StatefulWidget {
   const PartsLoginPage({super.key, required this.service});
 
@@ -21,6 +24,9 @@ class _PartsLoginPageState extends State<PartsLoginPage> {
   bool _hidePassword = true;
   bool _loading = false;
 
+  /// Pesan gagal masuk terakhir, tampil di [DangerNote] di atas kolom.
+  String? _error;
+
   @override
   void dispose() {
     _username.dispose();
@@ -31,7 +37,10 @@ class _PartsLoginPageState extends State<PartsLoginPage> {
   Future<void> _submit() async {
     if (_loading || !_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
     final username = _username.text.trim();
     String? error;
     try {
@@ -46,51 +55,56 @@ class _PartsLoginPageState extends State<PartsLoginPage> {
       error = 'Gagal masuk. Periksa koneksi lalu coba lagi.';
     }
     if (!mounted) return;
-    setState(() => _loading = false);
-    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
-    if (error != null) {
-      messenger.showSnackBar(SnackBar(content: Text(error)));
-      return;
-    }
-    messenger.showSnackBar(SnackBar(content: Text('Masuk sebagai $username.')));
+    setState(() {
+      _loading = false;
+      _error = error;
+    });
+    if (error != null) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text('Masuk sebagai $username.')));
     Navigator.pop(context, true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Masuk ke Sparein')),
+      appBar: AppBar(),
       body: Form(
         key: _formKey,
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Text('Masuk ke Sparein', style: text.headlineSmall),
+            const SizedBox(height: 4),
             Text(
               'Masuk dengan akun Sparein. Member bisa melihat harga, '
               'Contributor bisa menambah suku cadang.',
-              style: theme.textTheme.bodyMedium,
+              style: text.bodyMedium?.copyWith(color: AppColors.muted),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 24),
+            if (_error != null) ...[
+              DangerNote(_error!),
+              const SizedBox(height: 16),
+            ],
+            const FieldLabel('Username', required: true),
             TextFormField(
+              key: const ValueKey('login-username'),
               controller: _username,
               textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'Username',
-                border: OutlineInputBorder(),
-              ),
               validator: (value) =>
                   (value ?? '').trim().isEmpty ? 'Username wajib diisi.' : null,
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
+            const FieldLabel('Password', required: true),
             TextFormField(
+              key: const ValueKey('login-password'),
               controller: _password,
               obscureText: _hidePassword,
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _submit(),
               decoration: InputDecoration(
-                labelText: 'Password',
-                border: const OutlineInputBorder(),
                 suffixIcon: IconButton(
                   tooltip: _hidePassword
                       ? 'Tampilkan password'
