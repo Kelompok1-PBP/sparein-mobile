@@ -16,10 +16,19 @@ import 'package:sparein_mobile/modules/guides/guide_saved_page.dart';
 import 'package:sparein_mobile/modules/guides/guide_session.dart';
 import 'package:sparein_mobile/modules/guides/guide_widgets.dart';
 import 'package:sparein_mobile/modules/guides/repair_guide.dart';
+import 'package:sparein_mobile/modules/journal/journal_form_page.dart';
+import 'package:sparein_mobile/modules/journal/journal_models.dart';
+import 'package:sparein_mobile/modules/journal/journal_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class GuidesPage extends StatefulWidget {
-  const GuidesPage({super.key, this.apiClient, this.auth, this.authService});
+  const GuidesPage({
+    super.key,
+    this.apiClient,
+    this.auth,
+    this.authService,
+    this.journalService,
+  });
 
   final ApiClient? apiClient;
 
@@ -28,6 +37,9 @@ class GuidesPage extends StatefulWidget {
 
   /// Diisi pas test, default-nya [AuthService] dengan [auth].
   final AuthService? authService;
+
+  /// Diisi pas test, default-nya [JournalService] dengan token [auth].
+  final JournalService? journalService;
 
   @override
   State<GuidesPage> createState() => _GuidesPageState();
@@ -178,6 +190,33 @@ class _GuidesPageState extends State<GuidesPage> {
     return true;
   }
 
+  /// Catat perbaikan dari panduan ini lewat form Jurnal di aplikasi,
+  /// panduan dan perangkatnya langsung terisi.
+  Future<void> _openJournal(String slug) async {
+    if (!_auth.isLoggedIn) {
+      final signedIn = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(builder: (_) => SignInPage(service: _authService)),
+      );
+      if (signedIn != true || !mounted || !_auth.isLoggedIn) return;
+    }
+    final saved = await Navigator.of(context).push<RepairLogItem>(
+      MaterialPageRoute(
+        builder: (_) => JournalFormPage(
+          service:
+              widget.journalService ??
+              JournalService(
+                headersProvider: () => {
+                  if (_auth.token != null)
+                    'Authorization': 'Token ${_auth.token}',
+                },
+              ),
+          initialGuideSlug: slug,
+        ),
+      ),
+    );
+    if (saved != null) _notice('Perbaikan tercatat di Jurnal.');
+  }
+
   /// Keluar dari akun di semua modul, sesi panduan ikut ditutup.
   Future<void> _signOutEverywhere() async {
     await _authService.logout();
@@ -264,11 +303,7 @@ class _GuidesPageState extends State<GuidesPage> {
           toggleSaved: () => _toggleBookmark(guide.id),
           loadWebInfo: () => _session.loadWebInfo(guide.webPath),
           openParts: (path) => _openSite(_session.link(path)),
-          openJournal: slug == null
-              ? null
-              : () => _openSite(
-                  _session.link('/journal/create/', {'guide': slug}),
-                ),
+          openJournal: slug == null ? null : () => _openJournal(slug),
           openWebGuide: guide.webPath == null
               ? null
               : () => _openSite(_session.link(guide.webPath!)),
