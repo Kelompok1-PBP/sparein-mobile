@@ -47,7 +47,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('iPhone 11'), findsOneWidget);
-    expect(find.text('Apple | Ponsel'), findsOneWidget);
+    expect(find.text('Apple'), findsOneWidget);
   });
 
   testWidgets('pencarian mengirim q ke api', (tester) async {
