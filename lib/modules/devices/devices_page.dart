@@ -102,53 +102,6 @@ class _DevicesPageState extends State<DevicesPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Perangkat')),
-      body: Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-            child: TextField(
-              controller: _search,
-              textInputAction: TextInputAction.search,
-              onSubmitted: _submitSearch,
-              decoration: const InputDecoration(
-                hintText: 'Cari nama perangkat',
-                prefixIcon: Icon(Icons.search),
-                border: OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-          ),
-          if (_categories.isNotEmpty)
-            SizedBox(
-              height: 48,
-              child: ListView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                children: [
-                  for (final e in _categories.entries)
-                    Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: FilterChip(
-                        label: Text(e.value),
-                        selected: _category == e.key,
-                        onSelected: (_) => _toggleCategory(e.key),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _refresh,
-              child: FutureBuilder<List<Device>>(
-                future: _future,
-                builder: _buildResults,
-              ),
-            ),
-          ),
-        ],
-      ),
       appBar: const SpareinAppBar(),
       body: RefreshIndicator(
         onRefresh: _refresh,
@@ -207,10 +160,6 @@ class _DevicesPageState extends State<DevicesPage> {
 
   Widget _buildResults(BuildContext context, AsyncSnapshot<List<Device>> s) {
     if (s.connectionState != ConnectionState.done) {
-      return const Center(child: CircularProgressIndicator());
-    }
-    if (s.hasError) {
-      return LoadError(message: 'Gagal memuat perangkat.', onRetry: _reload);
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         children: [
@@ -235,34 +184,6 @@ class _DevicesPageState extends State<DevicesPage> {
     if (devices.isEmpty) {
       return ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(32),
-        children: [
-          const Text('Perangkat tidak ditemukan.', textAlign: TextAlign.center),
-          if (_filtered)
-            TextButton(
-              onPressed: _resetFilters,
-              child: const Text('Reset filter'),
-            ),
-        ],
-      );
-    }
-    return GridView.builder(
-      physics: const AlwaysScrollableScrollPhysics(),
-      padding: const EdgeInsets.all(16),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 220,
-        mainAxisSpacing: 12,
-        crossAxisSpacing: 12,
-        childAspectRatio: 0.75,
-      ),
-      itemCount: devices.length,
-      itemBuilder: (_, i) =>
-          DeviceCard(device: devices[i], onTap: () => _openDetail(devices[i])),
-    );
-  }
-}
-
-/// Meniru `devices/_card.html`: gambar 4:3 di atas, nama, lalu merek.
         children: [
           _buildTop(),
           const Padding(
@@ -307,40 +228,12 @@ class DeviceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     final text = Theme.of(context).textTheme;
     return Card(
       clipBehavior: Clip.antiAlias,
       margin: EdgeInsets.zero,
       child: InkWell(
         onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AspectRatio(
-              aspectRatio: 4 / 3,
-              child: ColoredBox(
-                color: theme.colorScheme.surfaceContainerLow,
-                child: DeviceImage(url: device.imageUrl),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    device.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  if (device.brand.isNotEmpty)
-                    Text(device.brand, style: theme.textTheme.bodySmall),
-                ],
-              ),
-            ),
-          ],
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: Column(
@@ -386,7 +279,6 @@ class DeviceImage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const placeholder = Center(
-      child: Icon(Icons.inventory_2_outlined, size: 40),
       child: Icon(
         Icons.smartphone_outlined,
         size: 40,
