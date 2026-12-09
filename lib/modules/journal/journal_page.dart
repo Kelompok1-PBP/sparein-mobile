@@ -1,4 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:sparein_mobile/core/auth/auth_state.dart';
+import 'package:sparein_mobile/core/widgets/page_header.dart';
+import 'package:sparein_mobile/core/widgets/sparein_app_bar.dart';
 import 'package:sparein_mobile/modules/journal/journal_detail_page.dart';
 import 'package:sparein_mobile/modules/journal/journal_form_page.dart';
 import 'package:sparein_mobile/modules/journal/journal_formatting.dart';
@@ -33,6 +36,20 @@ class _JournalPageState extends State<JournalPage> {
   @override
   void initState() {
     super.initState();
+    AuthState.instance.addListener(_onAuthChanged);
+    _loadAll();
+  }
+
+  @override
+  void dispose() {
+    AuthState.instance.removeListener(_onAuthChanged);
+    super.dispose();
+  }
+
+  // habis masuk/keluar lewat menu akun, ringkasan dan daftar perlu dimuat ulang
+  void _onAuthChanged() {
+    _activeStatus = '';
+    _page = 1;
     _loadAll();
   }
 
@@ -221,16 +238,7 @@ class _JournalPageState extends State<JournalPage> {
 
     return Scaffold(
       backgroundColor: JournalColors.surface,
-      appBar: AppBar(
-        title: const Text('Jurnal Perbaikan'),
-        actions: [
-          IconButton(
-            tooltip: 'Muat ulang',
-            onPressed: _loadAll,
-            icon: const Icon(Icons.refresh),
-          ),
-        ],
-      ),
+      appBar: const SpareinAppBar(),
       floatingActionButton: showFab
           ? FloatingActionButton(
               onPressed: _openCreate,
@@ -246,24 +254,37 @@ class _JournalPageState extends State<JournalPage> {
 
   Widget _buildBody() {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return ListView(
+        children: [
+          _header(_defaultSubtitle),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 48),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        ],
+      );
     }
     if (_errorMessage != null || _summary == null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(_errorMessage ?? 'Gagal memuat jurnal perbaikan.'),
-              const SizedBox(height: 12),
-              OutlinedButton(
-                onPressed: _loadAll,
-                child: const Text('Coba lagi'),
-              ),
-            ],
+      return ListView(
+        children: [
+          _header(_defaultSubtitle),
+          Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              children: [
+                Text(
+                  _errorMessage ?? 'Gagal memuat jurnal perbaikan.',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  onPressed: _loadAll,
+                  child: const Text('Coba lagi'),
+                ),
+              ],
+            ),
           ),
-        ),
+        ],
       );
     }
 
@@ -272,41 +293,47 @@ class _JournalPageState extends State<JournalPage> {
       return RefreshIndicator(
         onRefresh: _loadAll,
         child: ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.only(bottom: 16),
           children: [
-            const Text(
+            _header(
               'Dampak nyata dari perbaikan yang dicatat komunitas Sparein.',
-              style: TextStyle(fontSize: 15, color: JournalColors.muted),
             ),
-            const SizedBox(height: 16),
-            JournalImpactTiles(stats: summary.site),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: JournalColors.white,
-                border: Border.all(color: JournalColors.blue200),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    'Catat perbaikanmu sendiri',
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w600,
-                      color: JournalColors.ink,
+                  JournalImpactTiles(stats: summary.site),
+                  const SizedBox(height: 20),
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      color: JournalColors.white,
+                      border: Border.all(color: JournalColors.blue200),
+                      borderRadius: BorderRadius.circular(14),
                     ),
-                  ),
-                  SizedBox(height: 6),
-                  Text(
-                    'Masuk untuk menyimpan riwayat perbaikan dan melihat berapa '
-                    'limbah elektronik yang kamu hindari.',
-                    style: TextStyle(
-                      fontSize: 14,
-                      height: 20 / 14,
-                      color: JournalColors.muted,
+                    child: const Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Catat perbaikanmu sendiri',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: JournalColors.ink,
+                          ),
+                        ),
+                        SizedBox(height: 6),
+                        Text(
+                          'Masuk untuk menyimpan riwayat perbaikan dan melihat berapa '
+                          'limbah elektronik yang kamu hindari.',
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 20 / 14,
+                            color: JournalColors.muted,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -325,106 +352,126 @@ class _JournalPageState extends State<JournalPage> {
     return RefreshIndicator(
       onRefresh: _loadAll,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+        padding: const EdgeInsets.only(bottom: 88),
         children: [
-          const Text(
-            'Catatan semua perbaikan yang kamu kerjakan.',
-            style: TextStyle(fontSize: 15, color: JournalColors.muted),
-          ),
-          const SizedBox(height: 16),
-          JournalImpactTiles(
-            stats: summary.summary!,
-            totalNotes: summary.totalLogs,
-          ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton(
-              onPressed: () =>
-                  setState(() => _showHowCalculated = !_showHowCalculated),
-              style: TextButton.styleFrom(
-                padding: EdgeInsets.zero,
-                foregroundColor: JournalColors.blue700,
-              ),
-              child: const Text('Gimana dampak dihitung?'),
-            ),
-          ),
-          if (_showHowCalculated) ...[
-            const SizedBox(height: 4),
-            const JournalAlertBanner(
-              message:
-                  'Dampak dihitung otomatis setiap catatan berstatus Berhasil. '
-                  'Berat limbah dan harga ganti baru diambil dari rata-rata '
-                  'kategori perangkatnya, lalu biaya perbaikanmu dikurangkan '
-                  'dari harga ganti baru untuk mendapat biaya yang dihemat.',
-            ),
-          ],
-          if (summary.totalLogs > 0) ...[
-            const SizedBox(height: 8),
-            JournalStatusTabs(
-              activeStatus: _activeStatus,
-              summary: summary,
-              onSelect: (status) => _loadLogs(status: status, page: 1),
-            ),
-          ],
-          const SizedBox(height: 16),
-          if (_loadingLogs)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (summary.totalLogs == 0)
-            JournalEmptyState(onAdd: _openCreate)
-          else if (logs == null || logs.results.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 32),
-              child: Center(
-                child: Text(
-                  'Belum ada catatan dengan status ini.',
-                  style: TextStyle(color: JournalColors.muted),
+          _header('Catatan semua perbaikan yang kamu kerjakan.'),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                JournalImpactTiles(
+                  stats: summary.summary!,
+                  totalNotes: summary.totalLogs,
                 ),
-              ),
-            )
-          else ...[
-            for (var i = 0; i < logs.results.length; i++) ...[
-              if (i > 0) const SizedBox(height: 12),
-              JournalLogCard(
-                log: logs.results[i],
-                onTap: () => _openDetail(logs.results[i]),
-                onChangeStatus: (s) => _changeStatus(logs.results[i], s),
-                onEdit: () => _openEdit(logs.results[i]),
-                onDelete: () => _deleteLog(logs.results[i]),
-              ),
-            ],
-            if (totalPages > 1) ...[
-              const SizedBox(height: 16),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  OutlinedButton(
-                    onPressed: logs.hasPrevious
-                        ? () => _loadLogs(page: _page - 1)
-                        : null,
-                    child: const Text('Sebelumnya'),
-                  ),
-                  Text(
-                    'Halaman $_page dari $totalPages',
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: JournalColors.muted,
+                const SizedBox(height: 12),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton(
+                    onPressed: () => setState(
+                      () => _showHowCalculated = !_showHowCalculated,
                     ),
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      foregroundColor: JournalColors.blue700,
+                    ),
+                    child: const Text('Gimana dampak dihitung?'),
                   ),
-                  OutlinedButton(
-                    onPressed: logs.hasNext
-                        ? () => _loadLogs(page: _page + 1)
-                        : null,
-                    child: const Text('Berikutnya'),
+                ),
+                if (_showHowCalculated) ...[
+                  const SizedBox(height: 4),
+                  const JournalAlertBanner(
+                    message:
+                        'Dampak dihitung otomatis setiap catatan berstatus Berhasil. '
+                        'Berat limbah dan harga ganti baru diambil dari rata-rata '
+                        'kategori perangkatnya, lalu biaya perbaikanmu dikurangkan '
+                        'dari harga ganti baru untuk mendapat biaya yang dihemat.',
                   ),
                 ],
-              ),
-            ],
-          ],
+                if (summary.totalLogs > 0) ...[
+                  const SizedBox(height: 8),
+                  JournalStatusTabs(
+                    activeStatus: _activeStatus,
+                    summary: summary,
+                    onSelect: (status) => _loadLogs(status: status, page: 1),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                if (_loadingLogs)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else if (summary.totalLogs == 0)
+                  JournalEmptyState(onAdd: _openCreate)
+                else if (logs == null || logs.results.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 32),
+                    child: Center(
+                      child: Text(
+                        'Belum ada catatan dengan status ini.',
+                        style: TextStyle(color: JournalColors.muted),
+                      ),
+                    ),
+                  )
+                else ...[
+                  for (var i = 0; i < logs.results.length; i++) ...[
+                    if (i > 0) const SizedBox(height: 12),
+                    JournalLogCard(
+                      log: logs.results[i],
+                      onTap: () => _openDetail(logs.results[i]),
+                      onChangeStatus: (s) => _changeStatus(logs.results[i], s),
+                      onEdit: () => _openEdit(logs.results[i]),
+                      onDelete: () => _deleteLog(logs.results[i]),
+                    ),
+                  ],
+                  if (totalPages > 1) ...[
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        OutlinedButton(
+                          onPressed: logs.hasPrevious
+                              ? () => _loadLogs(page: _page - 1)
+                              : null,
+                          child: const Text('Sebelumnya'),
+                        ),
+                        Text(
+                          'Halaman $_page dari $totalPages',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            color: JournalColors.muted,
+                          ),
+                        ),
+                        OutlinedButton(
+                          onPressed: logs.hasNext
+                              ? () => _loadLogs(page: _page + 1)
+                              : null,
+                          child: const Text('Berikutnya'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
         ],
+      ),
+    );
+  }
+
+  static const _defaultSubtitle = 'Catatan perbaikan dan dampaknya.';
+
+  /// Judul halaman ikut template Figma, tombol muat ulang di sebelahnya.
+  Widget _header(String subtitle) {
+    return PageHeader(
+      title: 'Jurnal Perbaikan',
+      subtitle: subtitle,
+      trailing: IconButton(
+        tooltip: 'Muat ulang',
+        onPressed: _loadAll,
+        icon: const Icon(Icons.refresh),
       ),
     );
   }
