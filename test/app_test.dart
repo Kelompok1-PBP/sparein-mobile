@@ -6,7 +6,7 @@ void main() {
   testWidgets('bottom bar berpindah ke tiap halaman modul', (tester) async {
     await tester.pumpWidget(const SpareinApp());
     const titles = {
-      'Perangkat': 'Devices',
+      'Perangkat': 'Perangkat',
       'Diagnosa': 'Diagnosa masalah',
       'Panduan': 'Panduan Perbaikan',
       'Suku Cadang': 'Cek suku cadang yang cocok dan toko yang menjualnya.',
